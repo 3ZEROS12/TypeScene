@@ -8,18 +8,18 @@
 <p>重写 FSRS-6 记忆曲线（Anki / 墨墨同款开源算法）与刷新不还原真乱序 · 新增真实场景口语盲打、词根拆解与长文行间生词提示</p>
 
 <p>
-  <a href="https://3zeros12.github.io/TypeScene/">
+  <a href="https://3zeros12.github.io/TypeWords-Scene/">
     <img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E4%BD%93%E9%AA%8C-GitHub%20Pages%20PWA-2E7D6F?style=for-the-badge" alt="在线体验 GitHub Pages PWA" />
   </a>
-  <a href="https://github.com/3ZEROS12/TypeScene/releases/latest">
+  <a href="https://github.com/3ZEROS12/TypeWords-Scene/releases/latest">
     <img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Windows%20%E7%BB%BF%E8%89%B2%E4%BE%BF%E6%90%BA%E7%89%88-1E3A5F?style=for-the-badge" alt="下载 Windows 绿色便携版" />
   </a>
 </p>
 
-[![Release](https://img.shields.io/github/v/release/3ZEROS12/TypeScene?style=flat-square&color=2E7D6F)](https://github.com/3ZEROS12/TypeScene/releases/latest)
-[![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2E7D6F?style=flat-square)](https://3zeros12.github.io/TypeScene/)
-[![CI Check](https://github.com/3ZEROS12/TypeScene/actions/workflows/ci.yml/badge.svg)](https://github.com/3ZEROS12/TypeScene/actions/workflows/ci.yml)
-[![Deploy Pages](https://github.com/3ZEROS12/TypeScene/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/3ZEROS12/TypeScene/actions/workflows/deploy-pages.yml)
+[![Release](https://img.shields.io/github/v/release/3ZEROS12/TypeWords-Scene?style=flat-square&color=2E7D6F)](https://github.com/3ZEROS12/TypeWords-Scene/releases/latest)
+[![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2E7D6F?style=flat-square)](https://3zeros12.github.io/TypeWords-Scene/)
+[![CI Check](https://github.com/3ZEROS12/TypeWords-Scene/actions/workflows/ci.yml/badge.svg)](https://github.com/3ZEROS12/TypeWords-Scene/actions/workflows/ci.yml)
+[![Deploy Pages](https://github.com/3ZEROS12/TypeWords-Scene/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/3ZEROS12/TypeWords-Scene/actions/workflows/deploy-pages.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-4A5568?style=flat-square)](./LICENSE)
 [![Stack: Nuxt 4 + Vue 3](https://img.shields.io/badge/Nuxt%204-Vue%203-3A847F?style=flat-square)](./package.json)
 
@@ -67,8 +67,8 @@
 
 ### 1. 零配置直接使用（推荐）
 
-- **3 秒浏览器在线体验（PWA）**：直接打开 [**https://3zeros12.github.io/TypeScene/**](https://3zeros12.github.io/TypeScene/)，点击浏览器地址栏「安装应用」即可作为桌面独立窗口离线运行，学习进度默认保存在本机浏览器。
-- **Windows 绿色便携版（免装 Node.js）**：前往 [**Releases**](https://github.com/3ZEROS12/TypeScene/releases/latest) 下载 `TypeScene-win-portable.zip`，解压后双击 **`TypeScene.exe`** 自动打开独立窗口；关闭窗口后可在右下角系统托盘一键唤起。
+- **3 秒浏览器在线体验（PWA）**：直接打开 [**https://3zeros12.github.io/TypeWords-Scene/**](https://3zeros12.github.io/TypeWords-Scene/)，点击浏览器地址栏「安装应用」即可作为桌面独立窗口离线运行，学习进度默认保存在本机浏览器。
+- **Windows 绿色便携版（免装 Node.js）**：前往 [**Releases**](https://github.com/3ZEROS12/TypeWords-Scene/releases/latest) 下载 `TypeScene-win-portable.zip`，解压后双击 **`TypeScene.exe`** 自动打开独立窗口；关闭窗口后可在右下角系统托盘一键唤起。
 
 ### 2. 本地源码运行与打包
 
@@ -161,6 +161,6 @@ TypeScene 不在页面里强塞调用第三方 API 的聊天窗，而是将源�
 
 </details>
 
-- **情景剧本投稿与讨论**：欢迎通过 [情景投稿 Issue 模板](https://github.com/3ZEROS12/TypeScene/issues/new?template=scene_submission.yml) 提交你设计的真实交锋剧本，或在 [GitHub Discussions](https://github.com/3ZEROS12/TypeScene/discussions) 反馈建议；审校合入主库后将保留你的署名，规范详见 [`CONTRIBUTING.md`](./CONTRIBUTING.md) 与 [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)。
+- **情景剧本投稿与讨论**：欢迎通过 [情景投稿 Issue 模板](https://github.com/3ZEROS12/TypeWords-Scene/issues/new?template=scene_submission.yml) 提交你设计的真实交锋剧本，或在 [GitHub Discussions](https://github.com/3ZEROS12/TypeWords-Scene/discussions) 反馈建议；审校合入主库后将保留你的署名，规范详见 [`CONTRIBUTING.md`](./CONTRIBUTING.md) 与 [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)。
 - **致谢上游**：本项目基于 [zyronon/TypeWords](https://github.com/zyronon/TypeWords)（提交 `1bcc2a2`）重构，感谢原作者 **zyronon** 与上游全体贡献者的开源铺路。
 - **开源协议**：依据上游许可证要求，本项目继续以 **[GNU General Public License v3.0](./LICENSE)** 发布，修改声明见 [`NOTICE`](./NOTICE)。

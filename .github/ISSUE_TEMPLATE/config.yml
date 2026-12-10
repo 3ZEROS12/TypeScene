@@ -1,11 +1,11 @@
 blank_issues_enabled: true
 contact_links:
   - name: GitHub Discussions（讨论与剧本灵感）
-    url: https://github.com/3ZEROS12/TypeScene/discussions
+    url: https://github.com/3ZEROS12/TypeWords-Scene/discussions
     about: 交流日常英语输出痛点、分享情景剧本点子或汇报非 Bug 类改进想法
   - name: AI Agent 定制文档
-    url: https://github.com/3ZEROS12/TypeScene/blob/main/AGENTS.md
+    url: https://github.com/3ZEROS12/TypeWords-Scene/blob/main/AGENTS.md
     about: 让 Claude Code / Cursor / Codex 等帮你定制词库、情景和设置的说明手册
   - name: 数据来源与本地导入说明
-    url: https://github.com/3ZEROS12/TypeScene/blob/main/docs/DATA_SOURCES.md
+    url: https://github.com/3ZEROS12/TypeWords-Scene/blob/main/docs/DATA_SOURCES.md
     about: 了解公开内置数据边界与 *.local.json 私有词库叠加方法

@@ -2,6 +2,13 @@
 
 本文件记录 TypeScene 基于 `zyronon/TypeWords@1bcc2a2` 重构以来的版本变化。
 
+## [1.1.1] - 2026-12-10
+
+### 纯简体中文界面锁定与历史冗余清理
+- **锁定纯简体中文，修复英文/中文混杂**：移除顶栏残缺的多语言切换入口（`文A`）、清理 13 份半成品语言包及 `i18n.xlsx`（约 1 MB），并在客户端初始化时清除遗留 `i18n_redirected` Cookie，消除设置页、侧边栏等处中英文混杂问题。
+- **清理已废除的上游残留文件**：删除不再使用的 `doc` / `feedback` / `about` 跳转页与未引用组件（`ResourceCard`、`CollectNotice`、`MigrateDialog`、`IeDialog`、`WordFailedTable`、`List`、`channel-icons/Github`、`.dockerignore`）及冗余常量类型。
+- **仓库地址与语言统计调整**：GitHub 仓库重命名为 `3ZEROS12/TypeWords-Scene`（应用内名称、`TypeScene.exe` 与便携包保持 `TypeScene` 不变），同步更新 README 与 GitHub Pages 链接，并在 `.gitattributes` 排除构建辅助 `.py` 脚本以恢复准确的项目主语言统计。
+
 ## [1.1.0] - 2026-12-10
 
 ### FSRS-6 科学记忆曲线（Anki / 墨墨同款开源算法）、持久乱序与测试重练机制
@@ -45,4 +52,4 @@
 ### 开源发布与发行工具
 - 拆分公开词库清单（`list/*.json`）与本机私有叠加层（`list/*.local.json`），确保受版权限制的第三方教材不会随源码或发行包分发，并配套 `scripts/purge-private-data.mjs`。
 - 重绘新品牌图标（`favicon.svg` / `favicon.ico` / PWA 图标），配套 Windows 无黑窗启动器与 `.github/workflows/ci.yml`。
-- 上线 GitHub Pages PWA 站点（`https://3zeros12.github.io/TypeScene/`），提供 Windows 绿色便携打包脚本 `scripts/build-portable.ps1`，并完成无用历史依赖清理与传递依赖安全补丁升级（`0` 已知漏洞）。
+- 上线 GitHub Pages PWA 站点（`https://3zeros12.github.io/TypeWords-Scene/`），提供 Windows 绿色便携打包脚本 `scripts/build-portable.ps1`，并完成无用历史依赖清理与传递依赖安全补丁升级（`0` 已知漏洞）。

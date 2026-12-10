@@ -1,9 +1,9 @@
 {
   "name": "typescene",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "TypeWords 深度重构版（TypeScene）：免配置解压即用 · 重写 FSRS-6 记忆曲线（Anki/墨墨同款算法）与持久真乱序 · 真实场景口语盲打、词根拆解与长文行间生词提示",
   "license": "GPL-3.0-only",
-  "repository": "https://github.com/3ZEROS12/TypeScene",
+  "repository": "https://github.com/3ZEROS12/TypeWords-Scene",
   "private": true,
   "scripts": {
     "dev": "nuxt dev",

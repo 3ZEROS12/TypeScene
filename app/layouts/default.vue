@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { BaseIcon, ToastComponent } from '@/base'
 import Logo from '@/components/Logo.vue'
-import IeDialog from '@/components/dialog/IeDialog.vue'
 import useTheme, { getThemeLabel } from '@/core/hooks/theme.ts'
 import { useRuntimeStore } from '@/core/stores/runtime.ts'
 import { useSettingStore } from '@/core/stores/setting.ts'
@@ -10,7 +9,6 @@ import { onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import 'vue-virtual-scroller/dist/vue-virtual-scroller.css'
 import { useInit } from '@/core/composables/useInit.ts'
-import { useI18n } from 'vue-i18n'
 import WordCollectPopover from '@/components/word/WordCollectPopover.vue'
 import WordLookupPopover from '@/components/word/WordLookupPopover.vue'
 
@@ -62,7 +60,6 @@ watch(
   }
 )
 
-const { locales, setLocale } = useI18n()
 const route = useRoute()
 
 watch(
@@ -84,6 +81,9 @@ const showIcon = $computed(() => {
 const currentThemeLabel = $computed(() => getThemeLabel(getTheme()))
 
 onMounted(() => {
+  if (import.meta.client) {
+    document.cookie = 'i18n_redirected=; Max-Age=0; path=/'
+  }
   init()
 })
 
@@ -179,8 +179,6 @@ function onMouseLeave() {
       </div>
     </div>
 
-    <IeDialog />
-
     <div class="flex-1 z-1 relative main-content overflow-x-hidden">
       <div
         class="mt-3 center relative z-9999 pointer-events-none"
@@ -198,21 +196,6 @@ function onMouseLeave() {
       <router-view></router-view>
 
       <div class="absolute right-4 top-4 flex z-1 gap-2" v-if="showIcon">
-        <div class="relative group">
-          <BaseIcon>
-            <IconPhTranslate />
-          </BaseIcon>
-          <div
-            class="space-y-2 pt-2 absolute z-2 right-0 opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 pointer-events-none group-hover:pointer-events-auto"
-          >
-            <div class="card mb-2 py-4 px-6 space-y-3">
-              <div v-for="locale in locales" @click="setLocale(locale.code)" class="w-full cp break-keep black-link">
-                {{ locale.name }}
-              </div>
-            </div>
-          </div>
-        </div>
-
         <BaseIcon
           :title="`切换护眼主题（当前：${currentThemeLabel}，快捷键 ${settingStore.shortcutKeyMap[ShortcutKey.ToggleTheme]}）`"
           @click="toggleTheme"
