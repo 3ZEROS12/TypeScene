@@ -4,7 +4,7 @@ import { ShortcutKey, WordPracticeMode, WordPracticeStage } from '../types/enum.
 
 export const UPSTREAM_NAME = 'TypeWords'
 export const UPSTREAM_GITHUB = 'https://github.com/zyronon/TypeWords'
-export const GITHUB = 'https://github.com/3ZEROS12/TypeWords-Scene'
+export const GITHUB = 'https://github.com/3ZEROS12/TypeScene'
 export const Host = 'localhost'
 export const Origin = ''
 export const APP_NAME = 'TypeScene'
