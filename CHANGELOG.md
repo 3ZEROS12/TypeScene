@@ -7,7 +7,7 @@
 ### 纯简体中文界面锁定与历史冗余清理
 - **锁定纯简体中文，修复英文/中文混杂**：移除顶栏残缺的多语言切换入口（`文A`）、清理 13 份半成品语言包及 `i18n.xlsx`（约 1 MB），并在客户端初始化时清除遗留 `i18n_redirected` Cookie，消除设置页、侧边栏等处中英文混杂问题。
 - **清理已废除的上游残留文件**：删除不再使用的 `doc` / `feedback` / `about` 跳转页与未引用组件（`ResourceCard`、`CollectNotice`、`MigrateDialog`、`IeDialog`、`WordFailedTable`、`List`、`channel-icons/Github`、`.dockerignore`）及冗余常量类型。
-- **GitHub Pages 适配与语言统计调整**：修复静态子路径下延迟加载库（`Shepherd` / `JSZip` / `XLSX`）缺少 `baseURL` 前缀导致 404 以及路由末尾斜杠（如 `/setting/`）隐藏右上角主题开关的问题；同步在 `.gitattributes` 排除构建辅助 `.py` 脚本的 Linguist 语言统计。
+- **语言统计与 Pages 子路径修复**：在 `.gitattributes` 排除构建辅助 `.py` 脚本，避免仓库主语言被误判为 Python；修复在 GitHub Pages 子路径下 `Shepherd` / `JSZip` / `XLSX` 延迟加载库 404，以及路由带尾斜杠时右上角护眼主题按钮消失的问题。
 
 ## [1.1.0] - 2026-12-10
 
