@@ -1,2 +1,2 @@
-scripts/*.py linguist-generated=true linguist-detectable=false
-scripts/scene_data/*.py linguist-generated=true linguist-detectable=false
+scripts/*.py linguist-vendored linguist-generated=true linguist-detectable=false
+scripts/scene_data/*.py linguist-vendored linguist-generated=true linguist-detectable=false

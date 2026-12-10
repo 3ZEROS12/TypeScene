@@ -61,13 +61,15 @@ watch(
 )
 
 const route = useRoute()
+const normalizeRoutePath = (path: string) => path.replace(/\/+$/, '') || '/'
 
 watch(
   () => route.path,
   path => {
-    if (import.meta.client && LEARNING_HUB_ROUTES.includes(path)) {
+    const normalizedPath = normalizeRoutePath(path)
+    if (import.meta.client && LEARNING_HUB_ROUTES.includes(normalizedPath)) {
       try {
-        localStorage.setItem(LAST_ROUTE_STORAGE_KEY, path)
+        localStorage.setItem(LAST_ROUTE_STORAGE_KEY, normalizedPath)
       } catch {}
     }
   },
@@ -75,7 +77,7 @@ watch(
 )
 
 const showIcon = $computed(() => {
-  return ['/words', '/articles', '/scenes', '/setting', '/help'].includes(route.path)
+  return ['/words', '/articles', '/scenes', '/setting', '/help'].includes(normalizeRoutePath(route.path))
 })
 
 const currentThemeLabel = $computed(() => getThemeLabel(getTheme()))
