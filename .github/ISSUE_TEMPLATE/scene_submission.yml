@@ -1,0 +1,51 @@
+name: 情景投稿（Scene Submission）
+description: 提交你设计的真实英语交锋剧本到 TypeScene，通过审校后署名收录
+title: "[Scene] 情景投稿："
+labels: ["scene-submission", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢参与 TypeScene 情景剧场共建。建议使用你的 AI Agent 先按 `docs/agent/scenes.md` 生成并跑通 `node scripts/validate-custom.mjs --only scenes` 后再提交。
+  - type: input
+    id: scene_title
+    attributes:
+      label: 情景标题
+      placeholder: 例如：实验室借仪器被反咬一口
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: 所属分类
+      options:
+        - campus（校园日常）
+        - study-work（学业职场）
+        - daily-life（生活消费）
+    validations:
+      required: true
+  - type: input
+    id: author_name
+    attributes:
+      label: 收录署名（选填）
+      description: 收录后将显示在情景卡片右下角与更新日志中（如你的 GitHub ID 或昵称）
+      placeholder: "例如：@yourname"
+  - type: textarea
+    id: scene_json
+    attributes:
+      label: 情景 JSON 内容（或思路草稿）
+      description: 推荐直接粘贴已通过 validate-custom.mjs 校验的单幕 JSON 对象
+      render: json
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 投稿前确认
+      options:
+        - label: 本情景为原创设计或真实经历改编，不包含第三方受版权保护的教材原文
+          required: true
+        - label: 我确认自己设计的每条回复均已正确标注语气（calm / sarcastic / firm / profane）与可泛化句式公式
+          required: true
+        - label: 我同意将本情景以 GNU GPL v3.0 协议收录到 TypeScene
+          required: true

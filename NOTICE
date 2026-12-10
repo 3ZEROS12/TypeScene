@@ -1,0 +1,26 @@
+TypeScene (type___)
+Copyright (C) 2026-present 3ZEROS12 (https://github.com/3ZEROS12/TypeScene)
+
+This program is free software derived from TypeWords:
+  Upstream project : zyronon/TypeWords (https://github.com/zyronon/TypeWords)
+  Upstream base    : commit 1bcc2a2
+  License          : GNU General Public License v3.0 (see ./LICENSE)
+
+In compliance with Section 5(a) of the GNU General Public License v3.0, this
+file carries prominent notices stating that the source code has been modified
+by 3ZEROS12 starting in December 2026. Major modifications include:
+
+- Redesigned paper-ink UI system with three eye-care themes (warm paper,
+  muted sage green, soft dark slate) and a minimal type___ welcome page.
+- Rebuilt word meaning hierarchy (core senses prioritized, secondary senses
+  collapsed), 5,514-entry word-root/morpheme clue system, and cross-book
+  word-family reference bar.
+- Added article interlinear glosses for advanced/rare words and in-context
+  click-to-lookup popover backed by a lean local index.
+- Added Emotion Output dictionary (200 entries) and a 10-scene interactive
+  dialogue simulator featuring four tone lanes, generalized sentence formulas,
+  dynamic outcome resolution, and a spaced blind-typing phrase drill.
+- Removed upstream promotional banners, third-party analytics, and QR/cloud-drive
+  popups; added zero-rebuild external JSON customization guides for AI agents
+  (AGENTS.md, docs/agent/*) and a *.local.json overlay loader to isolate private
+  third-party dictionaries from the public repository.

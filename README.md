@@ -1,110 +1,130 @@
-<h1 align=center>
-  <img src="https://github.com/user-attachments/assets/9d626e0f-0601-4640-8981-ad66d8ac4853" alt="TypeWords" style="width: 500px;"/>
-</h1>
+# TypeScene（`type___`）
 
-<p align="center">
-  <a href="/README.md">English</a> |
-  <a href="/docs/README.es.md">Español</a> |
-  <a href="/docs/README.de.md">Deutsch</a> |
-  <a href="/docs/README.fr.md">Français</a> |
-  <a href="/docs/README.pt.md">Português</a> |
-  <a href="/docs/README.ru.md">Русский</a> |
-  <a href="/docs/README.uk.md">Українська</a> |
-  <a href="/docs/README.ja.md">日本語</a> |
-  <a href="/docs/README.ko.md">한국인</a> |
-  <a href="/docs/README.th.md">ไทย</a> |
-  <a href="/docs/README.vi.md">Tiếng Việt</a> |
-  <a href="/docs/README.id.md">Bahasa Indonesia</a> |
-  <a href="/docs/README.zh-TW.md">繁體中文</a> |
-  <a href="/docs/README.zh-CN.md">简体中文</a> 
-</p>
+把一个在本地跑得动的打字背单词工具，改造成真正适合中国人日常啃词汇、读长文和练口语情绪出口的学习环境。基于 [zyronon/TypeWords](https://github.com/zyronon/TypeWords)（GNU GPL v3.0）深度重构。
 
-<p align="center">
-  <b>Learn English, one keystroke at a time; smarter memorization, more efficient learning - an open-source word and article practice tool</b>
-</p>
+---
 
-## Project Introduction
+## 一、为什么不继续用原版，而动了这轮大手术
 
-<https://www.bilibili.com/video/BV1QwYv6eEAS>
+在真实用 TypeWords 刷词与练文章的几周里，反复卡住流程的往往是下面五处具体问题：
 
-## Online Access
+1. **单词页释义一锅粥**：高频常用义与冷门偏僻义混在一起，读《英语说文解字》时明明能按词根串联的词，软件里覆盖面有限，词根卡片和同族词还藏在二次点击的弹窗里；加上底部常驻提示栏挤占版面，长一点的例句会被压出可视区。
+2. **文章阅读跳出视线**：遇见陌生词就得移开鼠标或查字典，想在上下两行之间加一层极淡的小字标注，又不能喧宾夺主抢走正文焦点。
+3. **缺少「带情绪的英文输出」**：课本里的客套对话一到真着急、真生气、真要吵架维权的现场就全卡壳（比如骑车遇到横穿马路急刹车摔倒，心里明明有一堆情绪却只会干巴巴拼词）。普通的选择题模式练不出肌肉记忆，我们需要先按情绪选路线、再在键盘上敲出完整句子。
+4. **视觉与首页干扰**：原版冷白底配深黑字久看晃眼，夜间模式对比过强；每次打开先看到营销落地页、问卷、网盘和群聊入口，打断学习心流。
+5. **需要个性化，但不该在软件里硬塞聊天框**：每个人想背的专业词汇、想练的特定场景、喜欢的快捷键和字号都不同；与其内嵌一个调用第三方 API 的聊天窗，不如把说明书、热更新接口和校验脚本交给用户自己的 AI Agent。
 
-<https://typewords.cc>
+---
 
-<img width="1920" height="1440" alt="practice words" src="/public/imgs/words.png" />
-<img width="1920" height="1440" alt="practice articles" src="/public/imgs/articles.png" />
+## 二、界面预览与核心机制
 
-## Features
+| 单词 · 说文构词平铺 | 文章 · 行间生僻词微注 |
+| :---: | :---: |
+| ![单词练习与说文构词卡](./docs/screenshots/word-roots.png) | ![文章行间生僻词微注](./docs/screenshots/article-gloss.png) |
+| **情景实战 · 四档语气与盲打分支** | **情景结算 · 直译对照与可泛化公式** |
+| ![情景实战对话与分支](./docs/screenshots/scene-dialogue.png) | ![情景结局与表达对照](./docs/screenshots/scene-ending.png) |
 
-### Word Practice
+### 1. 纸墨护眼主题与极简启动
 
-- Practice modes: Follow-along / Dictation / Self-test / Spelling from memory
-- Smart mode: Automatically calculates learning words based on memory curves, deepening memory through dictation
-- Free mode: No restrictions, plan your own learning
-- Provides phonetics, pronunciation (American/British), example sentences, phrases, synonyms, root words, etymology, error statistics, and more
+- **三套低对比度主题**：默认 **暖纸白**（`#F5F2EB` 底 / `#24221F` 炭墨字），可选 **护眼灰绿**（`#ECF2EC`）与低眩光 **柔雾深炭**（`#17191C` 底 / `#D8DCE2` 柔灰白）。
+- **直达学习现场**：把营销落地页改写为极简 `type___` 欢迎页，默认打开即「继续上次学习」；移除外部统计脚本、广告弹窗、扫码弹框与网盘导流，底部冗余常驻提示默认可收起。
 
-### Article Memorization
+### 2. 词义层级与 5,514 词「说文构词」联动
 
-- Built-in classic textbooks; you can also add or import articles with one-click translation and bilingual comparison
-- Follow-along + dictation dual modes, sentence-by-sentence input with automatic pronunciation for more efficient memorization
-- Supports listening while writing from memory to reinforce learning
+- **核心义优先**：按词频切分，高频主干释义大字置顶，低频延伸义自动折叠；不再为找最常用的意思扫完整屏。
+- **平铺构词 + 跨词书同族线索**：整理 597 组词根、覆盖 **5,514 词**的构词索引（`word_roots.json`）与 276 词《说文解字》主题词书（`WPME_Roots.json`），放弃原先需要额外点击展开的设计，直接在释义下方与原版风格统一平铺展示，并在任意词书遇到同族词时弹出「命中核心词族 · 同组词提醒栏」。
+- **精简新词流**：默认启用「跟写 7 词即拼后直入默写」（`streamlinedNewWordFlow`），省去重复听写环节；习惯原有七步流的用户可在设置里切回。
 
-### Favorites, Wrong Words, Mastered
+### 3. 文章行间微注与本地查词
 
-- Words typed incorrectly while learning are automatically added to your wrong word book for later review
-- Actively add words to mastered to automatically skip them in future sessions
-- Add words to favorites for consolidation and review
+- 依托 8,476 词本地查词索引（其中 3,158 个常见核心词作熟词过滤），自动在文章段落行间以浅色小字标注生僻与进阶词首义（`articleExtension`），只在两行缝隙轻度提示，不打乱长文节奏。
+- 文章正文与情景对话里的任意英文单词支持直接点击查词弹窗，本机索引秒出结果，未收录词提供必应 / 金山词霸 / 有道外链切换。
 
-### Highly Customizable
+### 4. 情绪输出词典 + 动态情景实战剧场
 
-- Rich keyboard sound effects
-- Customizable shortcuts
-- Highly configurable settings
+- **情景设计取舍**：拒绝传统的 ABCD 选择题。每轮根据「冷静克制 / 阴阳反讽 / 硬气轻躁 / 暴躁粗口」四档语气提供分支路线——保留适度的颜色对比以便在 250ms 内快速分辨语气倾向，但取消廉价光效，维持整体纸墨质感。选定方向后须**敲首字母锁定并完整打出英文（或切换挖空 / 盲打）**才算发声，按 `Alt+1~4` 可直发，支持随时撤回或跳过。
+- **反死记与动态结局**：每条表达同时给出「想表达的地道意思」与「字面直译」，并附带可泛化句式骨架（如 `Fuck + [借口 / 规则]` + 2 组换词套用示例）。对话引入「火药味 / 筹码」双指标，经过 4–5 轮推进到真实结局——某些局本就没有完美好结局，失控会直接谈崩。
+- **沉淀随身素材**：练习中遇过的地道表达自动收入「我的素材本」，支持星标收藏与空格盲打速刷；另附独立 **200 词条情绪输出专题词典**（`Emotion_Output.json`）。
 
-### Clean and Efficient
+> **内容提示**：情景实战与情绪词典收录了贴近真实冲突的口语粗口表达，「暴躁粗口」档**默认开启**。如需在课堂、办公或公共场合演示，可在 **「设置 → 情景实战」** 关闭「显示强粗口表达」（`sceneAllowProfane`），候选台词与素材本速刷会立即隐藏该档位。
 
-- Clean design, modern UI, ad-free
-- Refreshing interface, simple operation
-- No forced subscription to any platform
+---
 
-### Vocabulary Library
+## 三、与原版 `TypeWords` 的核心差异
 
-Built-in commonly used vocabulary including CET-4, CET-6, GMAT, GRE, IELTS, SAT, TOEFL, Graduate English, TEM-4, TEM-8, and more (official website only).
-Designed to meet most users' vocabulary learning needs. Community contributions of additional vocabulary are welcome.
+| 维度 | 上游 `TypeWords` | 本项目 `TypeScene` |
+| :--- | :--- | :--- |
+| **视觉与落地页** | 偏高对比白/暗色，首页含推广与问卷入口 | 暖纸白 / 护眼灰绿 / 柔雾深炭三主题；极简 `type___` 欢迎页，默认续学直达 |
+| **释义与构词** | 全部释义平权堆叠，词根覆盖较浅且多级折叠 | 核心义大字置顶 + 次要义折叠；5,514 词说文构词平铺 + 跨词书同族提醒栏 |
+| **长文阅读** | 生词需手动鼠标点击逐词查询 | 行间浅色生僻词微注自动贴合行距 + 本地 8,476 词索引点词即查 |
+| **口语输出训练** | 侧重单词与课文机械跟打 | 10 幕 4–5 轮动态情景剧场（4 档语气 + 盲打输入 + 句式公式 + 200 词情绪词典） |
+| **个人定制方案** | 需修改前端源码并重新构建 | 原生配备 `AGENTS.md` 手册、`custom_scenes.json` 与 `user-settings.json` 热生效入口 |
+| **运行与分发** | 以网页版和本地构建运行为主 | 提供独立 GitHub Pages PWA、`serve.mjs` 独立窗口与 Windows 绿色便携打包脚本 |
 
-## Running the Project
+---
 
-#### Note: This project can run standalone with data saved locally. Manual backup is required when switching devices; this does not affect normal usage.
+## 四、使用方式与获取
 
-This project is built with `Nuxt` and requires a Node.js environment.
+- **在线访问（PWA）**：`https://3zeros12.github.io/TypeScene/`（Fork 或部署后请在仓库 `Settings → Pages` 将发布源设置为 **GitHub Actions**，支持浏览器安装为桌面应用）
+- **Windows 绿色便携版**：前往 [Releases](https://github.com/3ZEROS12/TypeScene/releases) 下载 `TypeScene-win-portable.zip`，解压后双击 `TypeScene.exe` 即可打开独立窗口，无需安装 Node.js。
 
-1. Install NodeJS, refer to the [official documentation](https://nodejs.org/en/download)
-2. The project is large. It's recommended to use `git clone --depth 1 https://github.com/zyronon/TypeWords.git` to clone only the latest commit. GitHub's Download ZIP feature will not work properly.
-3. In the project root directory, open a terminal and run `pnpm install` to download dependencies.
-4. Run `pnpm run dev` to start the project. The default address is [`http://localhost:5567`](http://localhost:5567)
-5. Open [`http://localhost:5567`](http://localhost:5567) in your browser to access the project.
-6. Run `pnpm run generate` to build the project files.
+### 本地源码启动与构建
 
-## Features and Suggestions
+```bash
+# 环境要求：Node.js 22+、pnpm 10+
+pnpm install
 
-The project is currently in early development, with new features being added continuously. If you have any suggestions or feature requests, feel free to open an `Issue`.
-If you like the design philosophy of this software, please submit a `PR`. Thank you for your support!
+# 启动本地开发服务 (http://localhost:5567)
+pnpm run dev
 
-## Contributing Guide
+# 类型检查与数据连通性校验
+pnpm run check
 
-[Contributing Guidelines](/docs/CONTRIBUTING.md)
+# 导出静态站点到 .output/public
+pnpm run generate
+```
 
-If you're interested in this project, we welcome your contributions and will provide as much help as possible.
+如已生成 `.output/public`，可在 Windows 下直接启动无控制台黑窗的本地独立窗口：
 
-Before contributing, please communicate with the developers to avoid code conflicts.
+```powershell
+# 启动独立窗口服务
+wscript scripts/launch.vbs
 
-Thank you again for your contributions!
+# 打包 Windows 绿色便携版（输出到 release/TypeScene-win-portable.zip）
+powershell -ExecutionPolicy Bypass -File scripts/build-portable.ps1 -Build
+```
 
+---
 
-## ❤️ Support TypeWords
-If TypeWords has been helpful to you, feel free to sponsor the project to support server operation and future development.  
-Of course, sponsorship is not required for use—sharing the project, submitting feedback, or contributing code are also highly valuable forms of support.
+## 五、随仓数据、本地导入与 AI Agent 定制
 
-<img width="300" height="390" alt="practice words" src="/public/imgs/zhifubao.png" />
-<img width="300" height="390" alt="practice words" src="/public/imgs/weixin.png" />
+### 1. 自带数据与版权边界
 
+GNU GPL v3.0 只覆盖软件代码与我们原创的学习内容。因此公开仓库和公开发行包只随附原创情景（10 幕）、情绪词典（200 词）、词根库（5,514 词）、7 本自编文章与上游原有的基础示例（`CET4_T`、`NCE_1`），**不包含任何商业出版词书、教材原文或付费音频**。
+
+如果你有合法自用的商业词表或个人专业课词汇，可以放在本机未追踪的叠加清单 `list/*.local.json` 中（`app/core/utils/dictList.ts` 会自动读取合并，不会污染 Git 仓库）。详细文件清单与操作步骤见 [`docs/DATA_SOURCES.md`](./docs/DATA_SOURCES.md)。
+
+### 2. 用你自己的 AI Agent 免编译定制
+
+TypeScene 不在页面里内嵌额外收费的对话模型，而是将仓库根目录与便携版根目录改造成一套对外部 AI Agent（Claude Code、Cursor、Codex、Antigravity、Gemini CLI 等）友好的规范工程。你只需要把项目文件夹交给你的 Agent，附上 [`AGENTS.md`](./AGENTS.md)，它就可以按手册直接帮你：
+
+- 生成个人专业词书并挂到 `list/word.local.json`；
+- 把你的一段真实经历改写成 4–5 轮情景剧场写入 `custom_scenes.json`；
+- 按自然语言调整护眼配色、字号、快捷键与粗口过滤开关写入 `config/user-settings.json`；
+- 改完后自动跑 `node scripts/validate-custom.mjs` 验证结构完整性，刷新页面即生效。
+
+> 常用提示词模板可在软件内的 **「帮助」** 页面一键复制。
+
+### 3. 已知边界与联网说明
+
+- **唯一外部联网请求**：单词与例句发音调用有道在线语音接口（`dict.youdao.com/dictvoice`）；无账号体系、无行为统计、无云端强制同步，所有进度、生词与素材本默认保存在本地浏览器存储中（跨设备可通过「设置 → 数据管理」导出压缩包，历史存储键仍保留 `type-words-*` / `typing-word-*` 以兼容上游老用户数据）。
+- **查词索引来源边界**：公开仓库附带的精简索引 `lookup_index.json`（已剥离例句和短语，仅保留词头、音标与简短释义）整理自前期本地词库，后续版本计划切换为基于 MIT 许可的 [ECDICT](https://github.com/skywind3000/ECDICT) 重新生成。
+- **便携版平台**：当前单文件启动器（`TypeScene.exe`）仅针对 Windows 提供；macOS / Linux 用户请使用在线 PWA 或本地 `pnpm run generate` + `node scripts/serve.mjs`。
+
+---
+
+## 六、参与共建与开源致谢
+
+- 欢迎把你的真实英语交锋剧本通过 AI Agent 写成 JSON 并投稿到 TypeScene，审校后将保留你的署名合入主库，详见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。
+- **致谢上游**：本项目脱胎于 [zyronon/TypeWords](https://github.com/zyronon/TypeWords)（基于提交 `1bcc2a2`），在此感谢原作者 **zyronon** 与上游全体贡献者的开源铺路。
+- **开源协议**：依据上游许可证要求，本项目继续以 **[GNU General Public License v3.0](./LICENSE)** 发布，具体修改声明见 [`NOTICE`](./NOTICE)。

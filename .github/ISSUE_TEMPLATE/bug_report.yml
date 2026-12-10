@@ -1,0 +1,27 @@
+name: 问题反馈（Bug Report）
+description: 反馈界面显示异常、词库加载失败或浏览器报错
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: env
+    attributes:
+      label: 运行方式
+      options:
+        - 在线版（GitHub Pages）
+        - Windows 绿色便携版（TypeScene.exe）
+        - 本地源码构建（pnpm run dev / serve.mjs）
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 发生了什么与如何复现
+      placeholder: 请描述操作步骤、预期表现与实际现象
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: 浏览器控制台报错或截图（如有）
+      placeholder: 按 F12 打开 Console 面板复制报错信息
