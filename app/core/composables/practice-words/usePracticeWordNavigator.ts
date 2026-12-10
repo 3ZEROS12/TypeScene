@@ -258,6 +258,7 @@ export function createPracticeWordNavigator(deps: NavigatorDeps) {
     filterWorkingWords()
 
     // 空 Node/Step 在游标层迭代跳过，不能调用 next() 伪造“完成了一个空单词”。
+    let didChangeNode = false
     while (true) {
       const cur = activeCursor.value
       const { cursor: nextCursor, complete } = flowRuntime.advanceStepCursor(cur)
@@ -268,6 +269,7 @@ export function createPracticeWordNavigator(deps: NavigatorDeps) {
 
       const config = activeFlowConfig.value
       const changedNode = nextCursor.nodeIndex !== cur.nodeIndex
+      if (changedNode) didChangeNode = true
       const nextSource = getSourceForCursor(nextCursor)
       const words = changedNode
         ? nextSource === 'current'
@@ -277,17 +279,31 @@ export function createPracticeWordNavigator(deps: NavigatorDeps) {
       const list = words.filter(word => !deps.checkWordIsNeedNext(word))
       const nextStep = config.nodes[nextCursor.nodeIndex].steps[nextCursor.stepIndex]
 
+      if (changedNode) {
+        nodeWorkingWords = [...list]
+      }
+
+      if (
+        config.id === 'system' &&
+        settingStore.streamlinedNewWordFlow &&
+        nextStep.templateId === 'listen'
+      ) {
+        console.log(`[Nav] streamlinedNewWordFlow: skip ${nextCursor.nodeIndex}:${nextCursor.stepIndex} (listen)`)
+        activeCursor.value = nextCursor
+        continue
+      }
+
       if (list.length === 0) {
         console.log(`[Nav] cursor ${nextCursor.nodeIndex}:${nextCursor.stepIndex} 无单词，跳过`)
         activeCursor.value = nextCursor
         data.words = []
         data.index = 0
-        if (changedNode) nodeWorkingWords = []
+        if (didChangeNode) nodeWorkingWords = []
         continue
       }
 
       goToCursor(nextCursor, list, {
-        resetNodeWords: changedNode,
+        resetNodeWords: didChangeNode,
         shuffle: nextStep.shuffleOnEnter ?? false,
       })
       return false

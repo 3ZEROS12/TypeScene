@@ -2,7 +2,8 @@ import type { Article, Dict, TaskWords, Word } from '../types'
 import { DictType, getDefaultDict, getDefaultWord } from '../types'
 import { useBaseStore } from '../stores/base.ts'
 import { useSettingStore } from '../stores/setting.ts'
-import { _getDictDataByUrl, cloneDeep, isDictIdMatch, resourceWrap, shuffle } from '../utils'
+import { _getDictDataByUrl, cloneDeep, isDictIdMatch, shuffle } from '../utils'
+import { fetchDictListJson } from '../utils/dictList'
 import { computed, onMounted, watch } from 'vue'
 import { DICT_LIST, DictId } from '../config/env.ts'
 import { useRuntimeStore } from '../stores/runtime.ts'
@@ -271,8 +272,7 @@ export function useGetDict() {
       let dictId = route.params.id
       //先在自己的词典列表里面找，如果没有再在资源列表里面找
       dict = store.article.bookList.find(v => isDictIdMatch(v, dictId))
-      let r = await fetch(resourceWrap(DICT_LIST.ARTICLE.ALL))
-      let dict_list = await r.json()
+      let dict_list = await fetchDictListJson(DICT_LIST.ARTICLE.ALL)
       if (!dict) dict = dict_list.flat().find(v => isDictIdMatch(v, dictId)) as Dict
     }
     if (dict && dict.id) {

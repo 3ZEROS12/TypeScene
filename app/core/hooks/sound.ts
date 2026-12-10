@@ -142,7 +142,7 @@ export function usePlayCorrect() {
 }
 
 const activeWordPlayCountMap = new Map<string, number>()
-let resetWordPlayCountTimer = -1
+let resetWordPlayCountTimer: ReturnType<typeof setTimeout> | null = null
 
 export function resetActiveWordPlayCount(word: string) {
   if (!word) return
@@ -203,31 +203,38 @@ export function usePlayWordAudio() {
       activeWordPlayCountMap.set(key, count + 1)
 
       //5秒后重置，以免隔了很久播放，还是0.75倍
-      clearTimeout(resetWordPlayCountTimer)
+      if (resetWordPlayCountTimer) clearTimeout(resetWordPlayCountTimer)
       resetWordPlayCountTimer = setTimeout(() => {
         activeWordPlayCountMap.set(key, 0)
       }, 5000)
     }
     // console.log('playAudio-handle', handle, playbackRate)
-    let url = `${PronunciationApi}${word}&type=2`
+    const encodedWord = encodeURIComponent(word.trim())
+    let url = `${PronunciationApi}${encodedWord}&type=2`
     if (settingStore.soundType === 'uk') {
-      url = `${PronunciationApi}${word}&type=1`
+      url = `${PronunciationApi}${encodedWord}&type=1`
     }
-    let onended = () => {
+    let fellBack = false
+    const onended = () => {
       if (generation !== wordPlaybackGeneration) return
       onEnd?.()
     }
-    wordAudio.onended = onended
-    wordAudio.onplay = () => onPlay?.()
-    wordAudio.onerror = () => {
-      if (generation !== wordPlaybackGeneration) return
+    const fallbackToTts = () => {
+      if (fellBack || generation !== wordPlaybackGeneration) return
+      fellBack = true
       const ttsPlay = useTTsPlayAudio()
       ttsPlay(word, { rate: playbackRate, onEnd: onended })
     }
+    wordAudio.onended = onended
+    wordAudio.onplay = () => onPlay?.()
+    wordAudio.onerror = fallbackToTts
     wordAudio.src = url
     wordAudio.volume = settingStore.wordSoundVolume / 100
     wordAudio.playbackRate = playbackRate
-    void wordAudio.play()
+    void wordAudio.play().catch(err => {
+      if (err && err.name === 'AbortError') return
+      fallbackToTts()
+    })
   }
 
   return playAudio
@@ -238,9 +245,18 @@ function getVoicesAsync() {
     const voices = speechSynthesis.getVoices()
     if (voices.length) return resolve(voices)
 
-    speechSynthesis.onvoiceschanged = () => {
+    let settled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const finish = () => {
+      if (settled) return
+      settled = true
+      if (timer) clearTimeout(timer)
+      speechSynthesis.onvoiceschanged = null
       resolve(speechSynthesis.getVoices())
     }
+
+    speechSynthesis.onvoiceschanged = finish
+    timer = setTimeout(finish, 800)
   })
 }
 

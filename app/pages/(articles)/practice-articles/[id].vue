@@ -5,6 +5,7 @@ import ArticleList from '@/components/list/ArticleList.vue'
 import Panel from '@/components/Panel.vue'
 import PracticeLayout from '@/components/PracticeLayout.vue'
 import SettingDialog from '@/components/setting/SettingDialog.vue'
+import StageProgress from '@/components/StageProgress.vue'
 import { DICT_LIST } from '@/core/config/env.ts'
 import { genArticleSectionData, usePlayArticleTextAudio, usePlaySentenceAudio } from '@/core/hooks/article.ts'
 import { useArticleOptions } from '@/core/hooks/dict.ts'
@@ -26,13 +27,13 @@ import {
   cloneDeep,
   ensureCustomDictCopy,
   msToMinute,
-  resourceWrap,
   total,
 } from '@/core/utils'
+import { fetchDictListJson } from '@/core/utils/dictList'
 import { getPracticeArticleCacheLocal } from '@/core/utils/cache.ts'
 import { usePracticeArticlePersistence } from '@/core/composables/usePracticePersistence'
 import { emitter, EventKey, useEvents } from '@/core/utils/eventBus'
-import { computed, onMounted, onUnmounted, provide, watch } from 'vue'
+import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DictType, PracticeArticleWordType, ShortcutKey } from '@/core/types/enum.ts'
 
@@ -59,6 +60,22 @@ let isFocus = true
 let isTyped = $ref(false)
 //用于解决 手动改文章时改了lastLearnIndex，同时又监听了store.sbook.lastLearnIndex，会冲突
 let lock = false
+const settingDialogRef = ref<InstanceType<typeof SettingDialog> | null>(null)
+const teleportReady = ref(false)
+const showAudioBar = ref(false)
+const articleProgress = ref({ currentSentence: 0, totalSentences: 0, percent: 0 })
+
+function onArticleProgress(val: { currentSentence: number; totalSentences: number; percent: number }) {
+  articleProgress.value = val
+}
+
+function onTimerRowClick() {
+  if (statStore.timerPaused) {
+    statStore.resumeTimer()
+  } else {
+    statStore.pauseTimer('manual')
+  }
+}
 
 function write() {
   // console.log('write')
@@ -115,8 +132,7 @@ async function init() {
   if (dictId) {
     //先在自己的词典列表里面找，如果没有再在资源列表里面找
     dict = store.article.bookList.find(v => v.id == dictId)
-    let r = await fetch(resourceWrap(DICT_LIST.ARTICLE.ALL))
-    let book_list = await r.json()
+    let book_list = await fetchDictListJson(DICT_LIST.ARTICLE.ALL)
     if (!dict) dict = book_list.find(v => v.id === dictId) as Dict
     if (dict && dict.id) {
       //如果是不是自定义词典，就请求数据
@@ -139,7 +155,7 @@ async function init() {
 
 const initAudio = () => {
   _nextTick(() => {
-    if (import.meta.server) return
+    if (import.meta.server || !audioRef) return
     audioRef.volume = settingStore.articleSoundVolume / 100
     audioRef.playbackRate = settingStore.articleSoundSpeed
   })
@@ -182,6 +198,7 @@ onActivated(() => {
   console.log('onActivated')
 })
 onMounted(() => {
+  teleportReady.value = !!document.getElementById('aside-practice-tools')
   document.removeEventListener('visibilitychange', onvisibilitychange)
   document.addEventListener('visibilitychange', onvisibilitychange)
 
@@ -255,10 +272,11 @@ function setArticle(val: Article) {
     })
   })
 
+  statStore.resumeTimer()
   isTyped = false
   clearInterval(timer)
   timer = setInterval(() => {
-    if (isFocus) {
+    if (isFocus && !statStore.timerPaused) {
       statStore.spend += 1000
     }
   }, 1000)
@@ -277,18 +295,6 @@ async function complete() {
     total: statStore.total,
     wrong: statStore.wrong,
   }
-
-  let reportData = {
-    name: store.sbook.name,
-    index: store.sbook.lastLearnIndex,
-    custom: store.sbook.custom,
-    complete: store.sbook.complete,
-    title: articleData.article.title,
-    spend: Number(statStore.spend / 1000 / 60).toFixed(1),
-    s: '',
-  }
-  reportData.s = `name:${store.sbook.name},title:${store.sbook.lastLearnIndex}.${data.title},spend:${Number(statStore.spend / 1000 / 60).toFixed(1)}`
-  window.umami?.track('endStudyArticle', reportData)
 
   if (store.sbook.lastLearnIndex >= store.sbook.length - 1) {
     store.sdict.complete = true
@@ -406,6 +412,7 @@ useEvents([
   [ShortcutKey.ToggleDictation, toggleDictation],
   [ShortcutKey.ToggleTheme, toggleTheme],
   [ShortcutKey.ToggleConciseMode, toggleConciseMode],
+  [ShortcutKey.ToggleToolbar, () => (settingStore.showToolbar = !settingStore.showToolbar)],
   [ShortcutKey.TogglePanel, togglePanel],
   [ShortcutKey.NextChapter, next],
   [ShortcutKey.PlayWordPronunciation, play],
@@ -439,6 +446,21 @@ const currentPractice = computed(() => {
   return []
 })
 
+const hasArticleAudio = computed(() => Boolean(articleData.article?.audioSrc || articleData.article?.audioFileId))
+
+const articleStages = computed(() => [
+  {
+    name: '文章进度',
+    active: true,
+    percentage: articleProgress.value.percent,
+    ratio: 100,
+  },
+])
+
+const progressTooltip = computed(() => {
+  return `第 ${articleProgress.value.currentSentence}/${articleProgress.value.totalSentences} 句 · 词数 ${statStore.total} · 累计 ${currentPractice.value.length} 次 (${msToMinute(total(currentPractice.value, 'spend'))})`
+})
+
 provide('currentPractice', currentPractice)
 </script>
 <template>
@@ -453,6 +475,7 @@ provide('currentPractice', currentPractice)
         @play-article-text-audio="playArticleHeadAudio"
         @replay="setArticle(articleData.article)"
         @complete="complete"
+        @progress="onArticleProgress"
         :article="articleData.article"
       />
     </template>
@@ -475,98 +498,166 @@ provide('currentPractice', currentPractice)
       </Panel>
     </template>
     <template v-slot:footer>
-      <div class="footer pb-3">
-        <div class="center h-10">
-          <Tooltip
-            :title="`${settingStore.showToolbar ? $t('collapse') : $t('expand')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleToolbar]})`"
+      <div class="footer">
+        <SettingDialog ref="settingDialogRef" type="article" hide-trigger />
+
+        <!-- 桌面端：功能键收入左侧导航栏「设置」上方 -->
+        <Teleport v-if="teleportReady" to="#aside-practice-tools">
+          <div
+            class="aside-tool-row"
+            :class="{ 'is-active': settingStore.showPanel }"
+            :title="`文章目录(${settingStore.shortcutKeyMap[ShortcutKey.TogglePanel]})`"
+            @mousedown.prevent
+            @click="settingStore.showPanel = !settingStore.showPanel"
           >
-            <IconFluentChevronLeft20Filled
-              @click="settingStore.showToolbar = !settingStore.showToolbar"
-              :class="!settingStore.showToolbar && 'down'"
-              color="#999"
-              class="arrow"
-            />
-          </Tooltip>
-        </div>
-        <div class="bottom">
-          <div class="flex justify-between items-center gap-2">
-            <div class="stat">
-              <div class="row">
-                <div class="num">{{ currentPractice.length }}次/{{ msToMinute(total(currentPractice, 'spend')) }}</div>
-                <div class="line"></div>
-                <div class="name">记录</div>
-              </div>
-              <div class="row">
-                <!--                <div class="num">{{statStore.spend }}分钟</div>-->
-                <div class="num">{{ Math.floor(statStore.spend / 1000 / 60) }}分钟</div>
-                <div class="line"></div>
-                <div class="name">时间</div>
-              </div>
-              <div class="row">
-                <div class="num center gap-1">
-                  {{ statStore.total }}
-                  <Tooltip>
-                    <IconFluentQuestionCircle20Regular width="18" />
-                    <template #reference>
-                      <div>
-                        统计词数{{ settingStore.ignoreSimpleWord ? '不包含' : '包含' }}简单词，不包含已掌握
-                        <div>简单词可在设置 -> 练习设置 -> 简单词过滤中修改</div>
-                      </div>
-                    </template>
-                  </Tooltip>
-                </div>
-                <div class="line"></div>
-                <div class="name">单词总数</div>
-              </div>
-            </div>
+            <IconFluentTextListAbcUppercaseLtr20Regular />
+            <span>目录</span>
+          </div>
+
+          <div
+            class="aside-tool-row"
+            :class="{ 'is-active': settingStore.dictation }"
+            :title="`开关默写模式(${settingStore.shortcutKeyMap[ShortcutKey.ToggleDictation]})`"
+            @mousedown.prevent
+            @click="settingStore.dictation = !settingStore.dictation"
+          >
+            <IconFluentEyeOff16Regular v-if="settingStore.dictation" />
+            <IconFluentEye16Regular v-else />
+            <span>默写</span>
+          </div>
+
+          <div
+            class="aside-tool-row"
+            :class="{ 'is-active': settingStore.translate }"
+            :title="`开关释义显示(${settingStore.shortcutKeyMap[ShortcutKey.ToggleShowTranslate]})`"
+            @mousedown.prevent
+            @click="settingStore.translate = !settingStore.translate"
+          >
+            <IconPhTranslate v-if="settingStore.translate" />
+            <IconFluentTranslateOff16Regular v-else />
+            <span>译文</span>
+          </div>
+
+          <div
+            class="aside-tool-row"
+            :title="`下一句(${settingStore.shortcutKeyMap[ShortcutKey.Next]})`"
+            @mousedown.prevent
+            @click="skip"
+          >
+            <IconFluentArrowBounce20Regular class="transform-rotate-180" />
+            <span>下句</span>
+          </div>
+
+          <div
+            class="aside-tool-row"
+            :title="`播放当前句子(${settingStore.shortcutKeyMap[ShortcutKey.PlayWordPronunciation]})`"
+            @mousedown.prevent
+            @click="play"
+          >
+            <IconFluentReplay20Regular />
+            <span>重播</span>
+          </div>
+
+          <div
+            v-if="hasArticleAudio"
+            class="aside-tool-row"
+            :class="{ 'is-active': showAudioBar }"
+            title="展开或收起原声音频条"
+            @mousedown.prevent
+            @click="showAudioBar = !showAudioBar"
+          >
+            <IconClarityVolumeUpLine />
+            <span>音频</span>
+          </div>
+
+          <div
+            v-else
+            class="aside-tool-row"
+            title="音效设置"
+            @mousedown.prevent
+            @click="settingDialogRef?.openSoundTab()"
+          >
+            <IconClarityVolumeUpLine />
+            <span>音效</span>
+          </div>
+
+          <div
+            class="aside-tool-row"
+            :title="$t('article_settings')"
+            @mousedown.prevent
+            @click="settingDialogRef?.open(2)"
+          >
+            <IconFluentOptions20Regular />
+            <span>练习设置</span>
+          </div>
+        </Teleport>
+
+        <!-- 按需展开的原声音频条（始终挂载以维持句间音频播放引用） -->
+        <div v-show="hasArticleAudio && showAudioBar" class="article-audio-pill">
+          <div class="flex-1 min-w-0">
             <ArticleAudio
               ref="audioRef"
               :article="articleData.article"
               @update-speed="handleSpeedUpdate"
               @update-volume="handleVolumeUpdate"
-            ></ArticleAudio>
-            <div class="flex flex-col items-center justify-center gap-1">
-              <div class="flex gap-2 center">
-                <SettingDialog type="article" />
+            />
+          </div>
+          <BaseIcon title="收起音频条" @click="showAudioBar = false">
+            <IconFluentDismiss20Regular />
+          </BaseIcon>
+        </div>
 
-                <BaseIcon :title="`下一句(${settingStore.shortcutKeyMap[ShortcutKey.Next]})`" @click="skip">
-                  <IconFluentArrowBounce20Regular class="transform-rotate-180" />
-                </BaseIcon>
-                <BaseIcon
-                  :title="`播放当前句子(${settingStore.shortcutKeyMap[ShortcutKey.PlayWordPronunciation]})`"
-                  @click="play"
-                >
-                  <IconFluentReplay20Regular />
-                </BaseIcon>
-                <BaseIcon
-                  @click="settingStore.dictation = !settingStore.dictation"
-                  :title="`开关默写模式(${settingStore.shortcutKeyMap[ShortcutKey.ToggleDictation]})`"
-                >
-                  <IconFluentEyeOff16Regular v-if="settingStore.dictation" />
-                  <IconFluentEye16Regular v-else />
-                </BaseIcon>
-
-                <BaseIcon
-                  :title="`开关释义显示(${settingStore.shortcutKeyMap[ShortcutKey.ToggleShowTranslate]})`"
-                  @click="settingStore.translate = !settingStore.translate"
-                >
-                  <IconPhTranslate v-if="settingStore.translate" />
-                  <IconFluentTranslateOff16Regular v-else />
-                </BaseIcon>
-
-                <!--              <BaseIcon-->
-                <!--                  :title="`编辑(${settingStore.shortcutKeyMap[ShortcutKey.EditArticle]})`"-->
-                <!--                  icon="tabler:edit"-->
-                <!--                  @click="emitter.emit(ShortcutKey.EditArticle)"-->
-                <!--              />-->
-                <BaseIcon
-                  @click="settingStore.showPanel = !settingStore.showPanel"
-                  :title="`面板(${settingStore.shortcutKeyMap[ShortcutKey.TogglePanel]})`"
-                >
-                  <IconFluentTextListAbcUppercaseLtr20Regular />
-                </BaseIcon>
-              </div>
+        <!-- 桌面端：右侧边竖排进度条 -->
+        <div class="right-progress-rail" :class="{ 'is-hidden': !settingStore.showToolbar }">
+          <Tooltip :title="progressTooltip">
+            <div class="rail-stat">
+              <div class="rail-count">{{ articleProgress.currentSentence }}/{{ articleProgress.totalSentences }}</div>
+              <div v-if="statStore.wrong > 0" class="rail-wrong">{{ statStore.wrong }}</div>
             </div>
+          </Tooltip>
+
+          <div class="rail-bar-wrap">
+            <StageProgress :stages="articleStages" vertical />
+          </div>
+
+          <Tooltip title="点击可暂停或恢复学习计时">
+            <div class="rail-timer" @mousedown.prevent @click="onTimerRowClick">
+              <IconFluentPause20Regular v-if="statStore.timerPaused" width="14" height="14" />
+              <span v-else>{{ Math.floor(statStore.spend / 1000 / 60) }}m</span>
+            </div>
+          </Tooltip>
+        </div>
+
+        <!-- 移动端（<= 768px）：左侧边栏隐藏时保留底部精简条 -->
+        <div class="mobile-footer-bar">
+          <div class="mobile-progress">
+            <StageProgress :stages="articleStages" />
+          </div>
+          <div class="mobile-actions">
+            <span class="mobile-count">{{ articleProgress.currentSentence }}/{{ articleProgress.totalSentences }}</span>
+            <BaseIcon :title="$t('article_settings')" @click="settingDialogRef?.open(2)">
+              <IconFluentOptions20Regular />
+            </BaseIcon>
+            <BaseIcon v-if="hasArticleAudio" title="原声音频" @click="showAudioBar = !showAudioBar">
+              <IconClarityVolumeUpLine />
+            </BaseIcon>
+            <BaseIcon :title="`下一句`" @click="skip">
+              <IconFluentArrowBounce20Regular class="transform-rotate-180" />
+            </BaseIcon>
+            <BaseIcon :title="`重播本句`" @click="play">
+              <IconFluentReplay20Regular />
+            </BaseIcon>
+            <BaseIcon :title="`默写模式`" @click="settingStore.dictation = !settingStore.dictation">
+              <IconFluentEyeOff16Regular v-if="settingStore.dictation" />
+              <IconFluentEye16Regular v-else />
+            </BaseIcon>
+            <BaseIcon :title="`译文显示`" @click="settingStore.translate = !settingStore.translate">
+              <IconPhTranslate v-if="settingStore.translate" />
+              <IconFluentTranslateOff16Regular v-else />
+            </BaseIcon>
+            <BaseIcon :title="`文章目录`" @click="settingStore.showPanel = !settingStore.showPanel">
+              <IconFluentTextListAbcUppercaseLtr20Regular />
+            </BaseIcon>
           </div>
         </div>
       </div>
@@ -580,62 +671,158 @@ provide('currentPractice', currentPractice)
 
 <style scoped lang="scss">
 .footer {
-  width: var(--article-toolbar-width);
-  @apply bg-primary;
+  position: relative;
+  z-index: 20;
+}
 
-  .bottom {
-    @apply relative w-full box-border rounded-lg bg-second shadow-lg z-2;
-    padding: 0.5rem var(--space);
-    border: 1px solid var(--color-item-border);
-
-    .stat {
-      margin-top: 0.5rem;
-      display: flex;
-      justify-content: space-around;
-      gap: var(--stat-gap);
-
-      .row {
-        @apply flex flex-col items-center gap-1 text-gray-500;
-
-        .num,
-        .name {
-          word-break: keep-all;
-          padding: 0 0.4rem;
-        }
-
-        .line {
-          height: 1px;
-          width: 100%;
-          background: var(--color-sub-gray);
-        }
-      }
-    }
+@media (min-width: 769px) {
+  .footer {
+    width: 0;
+    height: 0;
+    pointer-events: none;
   }
 
-  .arrow {
-    cursor: pointer;
-    transition: all 0.5s;
-    transform: rotate(-90deg);
-    padding: 0.5rem;
-    font-size: 1.2rem;
+  .mobile-footer-bar {
+    display: none;
+  }
+}
 
-    &.down {
-      transform: rotate(90deg);
-    }
+.aside-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.36rem 0.5rem;
+  margin: 0.14rem 0;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  color: var(--color-main-text);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+  user-select: none;
+
+  svg {
+    flex-shrink: 0;
+    font-size: 1.125rem;
+  }
+
+  span {
+    flex-shrink: 0;
+    white-space: nowrap;
+    transition: opacity 0.2s ease;
+  }
+
+  &:hover {
+    background: var(--color-fourth);
+  }
+
+  &.is-active {
+    background: var(--color-fourth);
+    color: var(--color-link);
+  }
+}
+
+.article-audio-pill {
+  position: fixed;
+  bottom: 1.25rem;
+  left: calc(50% + var(--aside-width) / 2);
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - var(--aside-width) - 4rem));
+  pointer-events: auto;
+  background: var(--color-second);
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  padding: 0.45rem 0.65rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  z-index: 30;
+}
+
+.right-progress-rail {
+  position: fixed;
+  right: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  user-select: none;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+
+  &.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(120%, -50%);
+  }
+}
+
+.rail-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
+  line-height: 1.2;
+}
+
+.rail-count {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-font-2);
+  opacity: 0.78;
+}
+
+.rail-wrong {
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.rail-bar-wrap {
+  height: clamp(150px, 32vh, 250px);
+  width: 6px;
+  display: flex;
+  justify-content: center;
+}
+
+.rail-timer {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-font-2);
+  opacity: 0.75;
+  cursor: pointer;
+  padding: 0.15rem 0.25rem;
+  border-radius: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &:hover {
+    opacity: 1;
+    background: var(--color-third);
   }
 }
 
 @media (max-width: 768px) {
-  // 优化练习区域布局
-  .practice-article {
-    padding-top: 3rem; // 为固定标题留出空间
+  .right-progress-rail {
+    display: none;
   }
 
-  // 优化标题区域
+  .practice-article {
+    padding-top: 3rem;
+  }
+
   .typing-article {
     header {
       position: fixed;
-      top: 4.5rem; // 避开顶部导航栏
+      top: 4.5rem;
       left: 0;
       right: 0;
       z-index: 100;
@@ -662,61 +849,59 @@ provide('currentPractice', currentPractice)
     }
 
     .article-content {
-      margin-top: 2rem; // 为固定标题留出空间
+      margin-top: 2rem;
     }
   }
 
   .footer {
     width: 100%;
+    pointer-events: auto;
+  }
 
-    .bottom {
-      padding: 0.3rem 0.5rem 0.5rem 0.5rem;
-      border-radius: 0.4rem;
+  .article-audio-pill {
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    transform: none;
+    bottom: 5rem;
+  }
 
-      .stat {
-        margin-top: 0.3rem;
-        gap: 0.2rem;
-        flex-direction: row;
-        overflow-x: auto;
+  .mobile-footer-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.4rem 0.65rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+    border-radius: 0.5rem;
+    background: var(--color-second);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    margin-bottom: 0.35rem;
+  }
 
-        .row {
-          min-width: 3.5rem;
-          gap: 0.2rem;
+  .mobile-progress {
+    width: 100%;
+  }
 
-          .num {
-            font-size: 0.8rem;
-            font-weight: bold;
-          }
+  .mobile-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+  }
 
-          .name {
-            font-size: 0.7rem;
-          }
-        }
-      }
+  .mobile-count {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-font-2);
+    margin-right: auto;
+  }
+}
 
-      .flex.flex-col.items-center.justify-center.gap-1 {
-        .flex.gap-2.center {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 0.4rem;
-
-          .base-icon {
-            padding: 0.3rem;
-            font-size: 1rem;
-            min-height: 44px;
-            min-width: 44px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          }
-        }
-      }
-    }
-
-    .arrow {
-      font-size: 1rem;
-      padding: 0.3rem;
-    }
+@media (prefers-reduced-motion: reduce) {
+  .right-progress-rail,
+  .aside-tool-row {
+    transition-duration: 0.01ms;
   }
 }
 </style>

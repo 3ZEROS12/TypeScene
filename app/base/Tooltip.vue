@@ -43,7 +43,9 @@ export default {
         }
         let tipWidth = tip.width
         let rectWidth = rect.width
-        this.$refs.tip.style.left = rect.left - (tipWidth - rectWidth) / 2 + 'px'
+        const rawLeft = rect.left - (tipWidth - rectWidth) / 2
+        const clampedLeft = Math.max(8, Math.min(window.innerWidth - tipWidth - 8, rawLeft))
+        this.$refs.tip.style.left = clampedLeft + 'px'
         // onmouseleave={() => this.show = false}
       })
     },

@@ -1,680 +1,621 @@
 <script setup lang="ts">
-import { APP_NAME, GITHUB, Origin } from '@/core/config/env.ts'
-import { BaseIcon } from '@/base'
-import { usePlayBeep, usePlayCorrect, usePlayKeyboardAudio } from '@/core/hooks/sound.ts'
+import { onBeforeMount, onMounted, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { APP_NAME, UPSTREAM_GITHUB } from '@/core/config/env.ts'
+import { withAppBaseURL } from '@/core/utils/base-url.ts'
+import { useInit } from '@/core/composables/useInit.ts'
+import useTheme, { normalizeTheme, setTheme, THEME_OPTIONS, THEME_STORAGE_KEY, type ThemePreference } from '@/core/hooks/theme.ts'
+import { useSettingStore } from '@/core/stores/setting.ts'
 
 definePageMeta({ layout: 'empty' })
 
-onMounted(() => {
-  startTypingAnimation()
+useSeoMeta({
+  title: `${APP_NAME} — 纸墨护眼英语学习工具`,
+  description: '纸墨护眼英语学习工具：说文构词 · 语境微注 · 情绪情景实战。',
+  ogTitle: `${APP_NAME} — 纸墨护眼英语学习工具`,
+  ogDescription: '纸墨护眼英语学习工具：说文构词 · 语境微注 · 情绪情景实战。',
 })
 
-const { t } = useI18n()
+const LAST_ROUTE_STORAGE_KEY = 'typescene-last-route'
+const STARTUP_PAGE_STORAGE_KEY = 'typescene-startup-page'
+const LEARNING_HUB_ROUTES = ['/words', '/articles', '/scenes']
 
-const typingWords = ['abandon', 'persevere', 'eloquent', 'diligent', 'profound', 'innovation']
-let typingCursor = $ref(true)
+const route = useRoute()
+const router = useRouter()
+const settingStore = useSettingStore()
+const { applyTheme } = useTheme()
+const init = useInit()
 
-function startTypingAnimation() {
-  let wordIdx = 0
-  let charIdx = 0
-  let deleting = false
-  function tick() {
-    const word = typingWords[wordIdx]
-    if (!deleting) {
-      charIdx++
-      if (charIdx === word.length) {
-        deleting = true
-        setTimeout(tick, 1600)
-        return
-      }
-    } else {
-      charIdx--
-      if (charIdx === 0) {
-        deleting = false
-        wordIdx = (wordIdx + 1) % typingWords.length
-      }
-    }
-    setTimeout(tick, deleting ? 60 : 100)
+let ready = $ref(false)
+let activeTheme = $ref<ThemePreference>('paper')
+let skipWelcomeOnBoot = $ref(true)
+
+// type___ 填空动画：words -> roots -> scenes -> Scene（定格）
+const TYPE_SEQUENCE = ['words', 'roots', 'scenes', 'Scene']
+let blankText = $ref('Scene')
+let isSettled = $ref(false)
+let animTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearAnimTimer() {
+  if (animTimer) {
+    clearTimeout(animTimer)
+    animTimer = null
   }
-  setInterval(() => {
-    typingCursor = !typingCursor
-  }, 530)
-  tick()
 }
 
-// ── 首屏打字 Demo（PC 端，轻量自包含，不依赖 store）──
-const demoWords = $computed(() => [
-  {
-    word: 'persevere',
-    phonetic: '/ˌpɜːrsɪˈvɪər/',
-    trans: t('demo_word_persevere_trans'),
-    examples: [
-      { en: 'You must persevere if you want to succeed.', zh: t('demo_word_persevere_ex1') },
-      { en: 'She persevered through years of hardship.', zh: t('demo_word_persevere_ex2') },
-    ],
-  },
-  {
-    word: 'eloquent',
-    phonetic: '/ˈeləkwənt/',
-    trans: t('demo_word_eloquent_trans'),
-    examples: [
-      { en: 'He gave an eloquent speech at the ceremony.', zh: t('demo_word_eloquent_ex1') },
-      { en: 'Her eloquent writing moved the audience deeply.', zh: t('demo_word_eloquent_ex2') },
-    ],
-  },
-  {
-    word: 'diligent',
-    phonetic: '/ˈdɪlɪdʒənt/',
-    trans: t('demo_word_diligent_trans'),
-    examples: [
-      { en: 'A diligent student always finishes homework on time.', zh: t('demo_word_diligent_ex1') },
-      { en: 'He was diligent in his research and rarely took breaks.', zh: t('demo_word_diligent_ex2') },
-    ],
-  },
-  {
-    word: 'profound',
-    phonetic: '/prəˈfaʊnd/',
-    trans: t('demo_word_profound_trans'),
-    examples: [
-      { en: 'Reading widely has a profound effect on vocabulary.', zh: t('demo_word_profound_ex1') },
-      { en: 'The discovery had a profound impact on modern science.', zh: t('demo_word_profound_ex2') },
-    ],
-  },
-])
-let demoIdx = $ref(0)
-let demoInput = $ref('')
-let demoWrong = $ref('')
-let demoDone = $ref(false)
-let demoShake = $ref(false)
-
-const demoWord = $computed(() => demoWords[demoIdx])
-const demoRemain = $computed(() => demoWord.word.slice(demoInput.length + demoWrong.length))
-
-function demoNextWord() {
-  demoDone = false
-  demoInput = ''
-  demoWrong = ''
-  demoIdx = (demoIdx + 1) % demoWords.length
-}
-
-function onDemoKey(e: KeyboardEvent) {
-  if (demoDone) {
-    if (e.code === 'Space') {
-      e.preventDefault()
-      demoNextWord()
-    }
+function startTypeBlankAnimation() {
+  clearAnimTimer()
+  if (import.meta.client && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    blankText = 'Scene'
+    isSettled = true
     return
   }
-  if (e.key.length !== 1) return
-  e.preventDefault()
-  const target = demoWord.word
-  const pos = demoInput.length
-  if (demoWrong) return
-  if (e.key.toLowerCase() === target[pos].toLowerCase()) {
-    demoInput += e.key
-    demoWrong = ''
-    playDemoKeyboard()
-    if (demoInput.length === target.length) {
-      demoDone = true
-      playDemoCorrect()
+
+  let wordIndex = 0
+  let charIndex = 0
+  let deleting = false
+  isSettled = false
+  blankText = ''
+
+  const step = () => {
+    const target = TYPE_SEQUENCE[wordIndex]
+    const isFinalWord = wordIndex === TYPE_SEQUENCE.length - 1
+
+    if (!deleting) {
+      charIndex++
+      blankText = target.slice(0, charIndex)
+      if (charIndex >= target.length) {
+        if (isFinalWord) {
+          isSettled = true
+          return
+        }
+        deleting = true
+        animTimer = setTimeout(step, 950)
+        return
+      }
+      animTimer = setTimeout(step, 85)
+    } else {
+      charIndex--
+      blankText = target.slice(0, charIndex)
+      if (charIndex <= 0) {
+        deleting = false
+        wordIndex++
+        animTimer = setTimeout(step, 180)
+        return
+      }
+      animTimer = setTimeout(step, 45)
     }
-  } else {
-    demoWrong = e.key
-    demoShake = true
-    playDemoBeep()
-    setTimeout(() => {
-      demoWrong = ''
-      demoShake = false
-    }, 500)
   }
+
+  animTimer = setTimeout(step, 260)
 }
 
-function onDemoBackspace(e: KeyboardEvent) {
-  if (e.code === 'Backspace') {
-    e.preventDefault()
-    if (demoWrong) {
-      demoWrong = ''
-      return
-    }
-    demoInput = demoInput.slice(0, -1)
+onBeforeMount(() => {
+  if (!import.meta.client) return
+  const forceWelcome = route.query.welcome === '1'
+  if (!forceWelcome) {
+    try {
+      const pref = localStorage.getItem(STARTUP_PAGE_STORAGE_KEY) || 'last'
+      const lastRoute = localStorage.getItem(LAST_ROUTE_STORAGE_KEY)
+      if (pref === 'words' || pref === 'scenes' || pref === 'articles') {
+        router.replace(`/${pref}`)
+        return
+      }
+      if (pref === 'last' && lastRoute && LEARNING_HUB_ROUTES.includes(lastRoute)) {
+        router.replace(lastRoute)
+        return
+      }
+    } catch {}
   }
-}
 
-let demoFocused = $ref(false)
-
-const demoCardRef = $ref<HTMLElement | null>(null)
-
-function focusDemoCard() {
-  demoCardRef?.focus()
-}
-
-const playDemoKeyboard = usePlayKeyboardAudio()
-const playDemoBeep = usePlayBeep()
-const playDemoCorrect = usePlayCorrect()
-
-let mobileMenuOpen = $ref(false)
-
-useSeoMeta({
-  title: () => 'TypeWords',
-  ogUrl: 'https://typewords.cc/',
+  try {
+    activeTheme = normalizeTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'paper')
+    setTheme(activeTheme)
+    const savedStartup = localStorage.getItem(STARTUP_PAGE_STORAGE_KEY)
+    skipWelcomeOnBoot = savedStartup !== 'welcome'
+  } catch {}
+  ready = true
 })
+
+onMounted(async () => {
+  if (!ready) return
+  startTypeBlankAnimation()
+  if (!settingStore.load) {
+    await init()
+  }
+  activeTheme = normalizeTheme(settingStore.theme)
+  skipWelcomeOnBoot = (settingStore.startupPage || 'last') !== 'welcome'
+})
+
+onUnmounted(() => {
+  clearAnimTimer()
+})
+
+const themeButtons = THEME_OPTIONS.filter(opt => opt.value !== 'auto')
+
+function selectTheme(pref: ThemePreference) {
+  activeTheme = pref
+  applyTheme(pref)
+}
+
+function toggleAutoEnter() {
+  const nextPref = skipWelcomeOnBoot ? 'welcome' : 'last'
+  skipWelcomeOnBoot = !skipWelcomeOnBoot
+  settingStore.startupPage = nextPref
+  if (import.meta.client) {
+    try {
+      localStorage.setItem(STARTUP_PAGE_STORAGE_KEY, nextPref)
+    } catch {}
+  }
+}
+
+function enterModule(path: '/words' | '/articles' | '/scenes') {
+  if (import.meta.client) {
+    try {
+      localStorage.setItem(LAST_ROUTE_STORAGE_KEY, path)
+    } catch {}
+  }
+  router.push(path)
+}
+
+const modules = [
+  {
+    path: '/words' as const,
+    tag: 'WORDS',
+    title: '单词练习',
+    desc: '说文构词 5,514 词根拆解、核心词族同组联动与间隔记忆曲线，含情绪表达词典。',
+  },
+  {
+    path: '/articles' as const,
+    tag: 'ARTICLES',
+    title: '文章精读',
+    desc: '经典篇目逐句跟打，行间淡色微注生僻与进阶词义，读文章不打断视线。',
+  },
+  {
+    path: '/scenes' as const,
+    tag: 'SCENES',
+    title: '情景实战',
+    desc: '校园与日常 4–5 轮分支对话，冷静到粗口四档语气实时影响火药味与结局。',
+  },
+]
 </script>
 
 <template>
-  <div class="hw min-h-screen overflow-x-hidden font-sans" id="wrapper">
-    <!-- NAV -->
-    <header class="sticky top-0 z-100 backdrop-blur-md border-b border-[var(--hw-border)] bg-[var(--hw-bg-nav)]">
-      <div class="max-w-[1200px] mx-auto px-4 sm:px-8 h-15 flex items-center gap-8">
-        <!-- Logo -->
-        <div
-          class="text-[1.1rem] font-semibold shrink-0 bg-gradient-to-r from-[#bd34fe] to-[#41d1ff] bg-clip-text text-transparent [-webkit-background-clip:text] [-webkit-text-fill-color:transparent]"
-        >
-          {{ APP_NAME }}
-        </div>
-        <!-- Desktop nav links -->
-        <nav class="hidden md:flex gap-7">
-          <NuxtLink
-            to="/words"
-            class="font-medium text-[var(--hw-text-2)] no-underline hover:text-[var(--hw-text)] transition-colors duration-150"
-            >{{ $t('nav_words') }}</NuxtLink
-          >
-          <NuxtLink
-            to="/articles"
-            class="font-medium text-[var(--hw-text-2)] no-underline hover:text-[var(--hw-text)] transition-colors duration-150"
-            >{{ $t('nav_articles') }}</NuxtLink
-          >
-          <NuxtLink
-            to="/doc"
-            class="font-medium text-[var(--hw-text-2)] no-underline hover:text-[var(--hw-text)] transition-colors duration-150"
-            >{{ $t('nav_resources') }}</NuxtLink
-          >
-          <NuxtLink
-            to="/help"
-            class="font-medium text-[var(--hw-text-2)] no-underline hover:text-[var(--hw-text)] transition-colors duration-150"
-            >{{ $t('nav_help') }}</NuxtLink
-          >
-        </nav>
-        <!-- Actions -->
-        <div class="ml-auto flex items-center gap-2 text-[var(--hw-text-2)]">
-          <!-- GitHub -->
-          <a
-            class="flex center gap-1 text-[var(--hw-text-2)] no-underline"
-            :href="GITHUB"
-            target="_blank"
-            aria-label="Github project address"
-          >
-            <BaseIcon title="Github" noBg>
-              <IconSimpleIconsGithub />
-            </BaseIcon>
-            <span class="text-xl">9k</span>
-          </a>
-          <!-- Mobile menu button -->
+  <div v-if="ready" class="welcome-shell anim">
+    <header class="welcome-top">
+      <div class="brand-lockup">
+        <span class="brand-badge" aria-hidden="true"><span>t</span><span class="accent">_</span></span>
+        <span class="brand-title">{{ APP_NAME }}</span>
+      </div>
+
+      <div class="top-actions">
+        <div class="theme-group" role="group" aria-label="切换护眼主题">
           <button
-            class="flex md:hidden items-center justify-center w-8 h-8 rounded-lg bg-transparent text-[var(--hw-text-2)] cursor-pointer"
-            @click="mobileMenuOpen = !mobileMenuOpen"
+            v-for="opt in themeButtons"
+            :key="opt.value"
+            type="button"
+            class="theme-chip"
+            :class="{ active: activeTheme === opt.value }"
+            :title="opt.hint"
+            @click="selectTheme(opt.value)"
           >
-            <span class="text-[1.2rem] leading-none">☰</span>
+            <span class="chip-dot" :style="{ background: opt.bg, borderColor: opt.ink }"></span>
+            <span>{{ opt.label }}</span>
           </button>
         </div>
+
+        <NuxtLink to="/setting" class="top-link">设置</NuxtLink>
       </div>
     </header>
 
-    <main>
-      <!-- ══════════════════ HERO ══════════════════ -->
-      <section class="relative overflow-hidden px-4 sm:px-8 py-14 sm:py-18 min-h-[92vh] flex items-center">
-        <!-- Gradient mesh background -->
-        <div class="absolute inset-0 pointer-events-none overflow-hidden">
-          <div
-            class="absolute top-[-10rem] left-1/2 -translate-x-[65%] w-[52rem] h-[52rem] rounded-full"
-            style="background: radial-gradient(circle, rgba(124, 58, 237, 0.13) 0%, transparent 65%)"
-          ></div>
-          <div
-            class="absolute top-[-4rem] right-0 translate-x-[25%] w-[40rem] h-[40rem] rounded-full"
-            style="background: radial-gradient(circle, rgba(37, 99, 235, 0.1) 0%, transparent 65%)"
-          ></div>
-          <div
-            class="absolute bottom-[-6rem] left-0 -translate-x-[20%] w-[32rem] h-[32rem] rounded-full"
-            style="background: radial-gradient(circle, rgba(16, 185, 129, 0.07) 0%, transparent 65%)"
-          ></div>
+    <main class="welcome-main">
+      <div class="hero-block">
+        <div class="hero-eyebrow">
+          <img
+            :src="withAppBaseURL('/imgs/brand/pixel-rose.png')"
+            alt=""
+            aria-hidden="true"
+            class="hero-rose-mark"
+          />
+          <span>纸墨护眼 · 本地离线 · 开箱即用</span>
         </div>
+        <h1 class="type-blank-heading" aria-label="TypeScene">
+          <span class="type-prefix">type</span><span class="type-slot" :class="{ settled: isSettled }">
+            <span class="slot-text">{{ blankText }}</span><span class="slot-caret" aria-hidden="true"></span>
+          </span>
+        </h1>
+        <p class="hero-tagline">
+          纸墨护眼 · 说文构词 · 语境微注 · 情绪情景实战
+        </p>
+      </div>
 
-        <!-- PC 两栏 / 手机单栏 -->
-        <div class="relative z-1 max-w-[1200px] mx-auto w-full flex flex-col lg:flex-row items-center gap-10 lg:gap-14">
-          <!-- ── Left: 文字区 ── -->
-          <div class="flex-1 text-center lg:text-left">
-            <!-- Social proof badge -->
-            <div class="flex justify-center lg:justify-start mb-5">
-              <a
-                :href="GITHUB"
-                target="_blank"
-                class="inline-flex items-center gap-2 text-[1rem] font-semibold text-[#7c3aed] no-underline px-3.5 py-1.5 rounded-full border border-[rgba(124,58,237,.3)] bg-[rgba(124,58,237,.06)] hover:bg-[rgba(124,58,237,.12)] transition-all duration-150 cursor-pointer"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" class="shrink-0">
-                  <path
-                    d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
-                  />
-                </svg>
-                9k+ GitHub Stars · {{ $t('hero_badge') }}
-              </a>
-            </div>
-
-            <!-- Title -->
-            <h1 class="hero-title flex flex-col mt-0 mb-4 leading-[1.08]">
-              <span
-                class="text-[clamp(3rem,8vw,5.5rem)] bg-gradient-to-r from-[#bd34fe] via-[#7c3aed] to-[#41d1ff] bg-clip-text text-transparent [-webkit-background-clip:text] [-webkit-text-fill-color:transparent]"
-              >
-                {{ APP_NAME }}
-              </span>
-              <span class="mt-3 text-[clamp(1.35rem,3vw,2rem)] leading-[1.35] font-semibold text-[var(--hw-text)]">
-                {{ $t('hero_tagline') }}
-              </span>
-            </h1>
-
-            <p
-              class="text-[clamp(.9rem,2vw,1.05rem)] text-[var(--hw-text-2)] mb-6 leading-[1.75] max-w-[520px] mx-auto lg:mx-0"
-            >
-              {{ $t('hero_desc') }}
-            </p>
-
-            <!-- Core value pills -->
-            <div class="flex gap-2 justify-center lg:justify-start flex-wrap mb-6">
-              <span class="value-pill value-pill--purple">{{ $t('hero_pill_typing') }}</span>
-              <span class="value-pill value-pill--blue">{{ $t('hero_pill_fsrs') }}</span>
-              <span class="value-pill value-pill--green">{{ $t('hero_pill_free') }}</span>
-            </div>
-
-            <!-- Perks inline -->
-            <div class="flex gap-4 sm:gap-6 justify-center lg:justify-start flex-wrap mb-7">
-              <div class="flex items-center gap-1.5 text-[.85rem] text-[var(--hw-text-2)]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#7c3aed] shrink-0 opacity-80"></span>7
-                {{ $t('hero_perk_modes') }}
-              </div>
-              <div class="flex items-center gap-1.5 text-[.85rem] text-[var(--hw-text-2)]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#2563eb] shrink-0 opacity-80"></span>50+
-                {{ $t('hero_perk_dicts') }}
-              </div>
-              <div class="flex items-center gap-1.5 text-[.85rem] text-[var(--hw-text-2)]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#059669] shrink-0 opacity-80"></span
-                >{{ $t('hero_perk_offline') }}
-              </div>
-              <div class="flex items-center gap-1.5 text-[.85rem] text-[var(--hw-text-2)]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#d97706] shrink-0 opacity-80"></span
-                >{{ $t('hero_perk_platforms') }}
-              </div>
-            </div>
-
-            <!-- 手机端不支持提示 Banner -->
-            <div class="block sm:hidden mb-3">
-              <div
-                class="flex items-center gap-3 bg-[rgba(234,179,8,.08)] border border-[rgba(234,179,8,.35)] text-[#92400e] rounded-xl px-4 py-3 leading-[1.6] text-left"
-              >
-                <span class="text-[.84rem]">{{ $t('mobile_not_optimized') }}</span>
-              </div>
-            </div>
-
-            <div class="mini-qr-card w-full box-border mb-3 flex sm:hidden">
-              <NuxtImg
-                src="/imgs/mini.png"
-                :alt="$t('mini_program')"
-                class="w-24 h-24 rounded-xl shrink-0 border border-[var(--hw-border)]"
-              />
-              <div class="flex flex-col gap-0.5 flex-1 min-w-0">
-                <div class="text-lg font-semibold text-[var(--hw-text)]">{{ $t('mini_program') }}</div>
-                <div class="text-sm text-[var(--hw-text-3)] leading-[1.5]">{{ $t('mini_program_desc') }}</div>
-              </div>
-            </div>
-
-            <!-- CTA buttons -->
-            <div
-              class="flex gap-3 justify-center lg:justify-start flex-col sm:flex-row items-stretch sm:items-center flex-wrap"
-            >
-              <button
-                class="inline-flex items-center justify-center gap-2 px-7 h-12 rounded-xl font-semibold text-[.97rem] text-white bg-gradient-to-r from-[#7c3aed] to-[#2563eb] border-none shadow-[0_4px_20px_rgba(124,58,237,.32)] cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_6px_28px_rgba(124,58,237,.42)] transition-all duration-200 sm:w-auto"
-                @click="navigateTo('/words')"
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  class="shrink-0"
-                >
-                  <polyline points="13 17 18 12 13 7" />
-                  <polyline points="6 17 11 12 6 7" />
-                </svg>
-                {{ $t('hero_cta_start') }}
-              </button>
-              <a
-                class="inline-flex items-center justify-center gap-2 px-7 h-12 rounded-xl font-semibold text-[.97rem] text-[var(--hw-text)] bg-transparent border border-solid border-[var(--hw-border)] no-underline hover:bg-[rgba(124,58,237,.06)] hover:border-[#7c3aed] hover:text-[#7c3aed] transition-all duration-200 sm:w-auto"
-                :href="GITHUB"
-                target="_blank"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" class="shrink-0">
-                  <path
-                    d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.166 6.839 9.489.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.603-3.369-1.342-3.369-1.342-.454-1.155-1.11-1.462-1.11-1.462-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 12 6.836c.85.004 1.705.114 2.504.336 1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.741 0 .267.18.579.688.481C19.138 20.163 22 16.418 22 12c0-5.523-4.477-10-10-10z"
-                  />
-                </svg>
-                {{ $t('hero_cta_github') }}
-              </a>
-            </div>
-
-            <!-- 网站地址 -->
-            <div class="flex justify-center lg:justify-start mt-4">
-              <a
-                :href="Origin"
-                target="_blank"
-                class="inline-flex items-center gap-1.5 text-[var(--hw-text-3)] no-underline hover:text-[#7c3aed] transition-colors duration-150"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="shrink-0 opacity-50"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path
-                    d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
-                  />
-                </svg>
-                {{ Origin }}
-              </a>
-            </div>
+      <section class="module-grid" aria-label="核心学习模块">
+        <button
+          v-for="item in modules"
+          :key="item.path"
+          type="button"
+          class="module-card"
+          @click="enterModule(item.path)"
+        >
+          <div class="card-head">
+            <span class="card-tag">{{ item.tag }}</span>
+            <span class="card-arrow">进入 &rarr;</span>
           </div>
-
-          <!-- ── Right: Demo 卡片 + 小程序码 ── -->
-          <div class="hidden lg:flex flex-col items-center gap-4 w-[450px] shrink-0">
-            <!-- 打字 Demo 卡片 -->
-            <div class="w-full relative group/demo">
-              <!-- 未 focus 时的引导覆盖层 -->
-              <div
-                v-if="!demoFocused"
-                class="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-2xl cursor-pointer"
-                style="background: rgba(0, 0, 0, 0)"
-                @click="focusDemoCard()"
-              >
-                <!-- 引导文字，带脉冲抖动效果 -->
-                <div class="demo-click-guide">
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    class="shrink-0"
-                  >
-                    <rect x="2" y="4" width="20" height="16" rx="2" />
-                    <path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h4" />
-                  </svg>
-                  <span>{{ $t('demo_click_guide') }}</span>
-                </div>
-                <div class="demo-bounce-arrow">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <path d="M12 5v14M5 12l7 7 7-7" />
-                  </svg>
-                </div>
-              </div>
-
-              <!-- Demo 主卡片 -->
-              <div
-                ref="demoCardRef"
-                class="bg-[var(--hw-bg-card)] border-2 rounded-2xl shadow-[var(--hw-shadow-lg)] overflow-hidden outline-none transition-all duration-250"
-                :class="
-                  demoFocused
-                    ? 'border-[#7c3aed] shadow-[0_0_0_4px_rgba(124,58,237,.14),var(--hw-shadow-lg)]'
-                    : 'border-[var(--hw-border)] demo-idle-border'
-                "
-                tabindex="0"
-                @focus="demoFocused = true"
-                @blur="demoFocused = false"
-                @keydown="onDemoKey"
-                @keydown.backspace="onDemoBackspace"
-              >
-                <!-- 顶栏 -->
-                <div class="flex items-center gap-1.5 px-4 py-3 border-b border-[var(--hw-border)] bg-[var(--hw-bg)]">
-                  <span class="w-3 h-3 rounded-full bg-[#ff5f57]"></span>
-                  <span class="w-3 h-3 rounded-full bg-[#febc2e]"></span>
-                  <span class="w-3 h-3 rounded-full bg-[#28c840]"></span>
-                  <span class="ml-3 text-[.78rem] text-[var(--hw-text-3)] font-mono"
-                    >TypeWords — {{ $t('nav_words') }}</span
-                  >
-                  <div class="ml-auto">
-                    <span
-                      class="text-[.68rem] px-2 py-0.5 rounded-full font-semibold transition-all duration-200"
-                      :class="
-                        demoFocused
-                          ? 'bg-[rgba(16,185,129,.12)] text-[#059669]'
-                          : 'bg-[rgba(124,58,237,.08)] text-[#7c3aed]'
-                      "
-                      >{{ demoFocused ? '● ' + $t('demo_typing_status') : '○ ' + $t('demo_click_to_activate') }}</span
-                    >
-                  </div>
-                </div>
-
-                <!-- 内容区 -->
-                <div class="px-8 py-5 flex flex-col items-center gap-1 cursor-text" @click="focusDemoCard()">
-                  <!-- 音标 -->
-                  <div class="text-[1rem] text-[var(--hw-text-3)] tracking-widest">{{ demoWord.phonetic }}</div>
-                  <!-- 单词打字区 -->
-                  <div
-                    class="text-[3rem] leading-none tracking-widest min-h-[3.8rem] flex items-center en-article-family"
-                    :class="{ 'demo-shake': demoShake }"
-                  >
-                    <span class="text-[#16a34a]">{{ demoInput }}</span>
-                    <span class="text-[rgba(239,68,68,.85)]">{{ demoWrong }}</span>
-                    <span class="text-[var(--hw-text-3)]">{{ demoRemain }}</span>
-                  </div>
-                  <!-- 释义 -->
-                  <div class="text-[.9rem] text-[var(--hw-text-2)] mt-1">{{ demoWord.trans }}</div>
-                  <!-- 例句 -->
-                  <div class="w-full mt-3 border-t border-[var(--hw-border)] pt-3 flex flex-col gap-1.5">
-                    <div class="text-[.72rem] font-bold tracking-[.06em] uppercase text-[var(--hw-text-3)]">
-                      {{ $t('demo_example_label') }}
-                    </div>
-                    <div
-                      v-for="(ex, ei) in demoWord.examples"
-                      :key="ei"
-                      class="text-[.82rem] leading-[1.6] flex flex-col gap-0.5"
-                    >
-                      <div class="italic text-[var(--hw-text-2)]">
-                        <span class="text-[#7c3aed] font-bold not-italic mr-1">{{ ei + 1 }}.</span>{{ ex.en }}
-                      </div>
-                      <div class="text-[.78rem] text-[var(--hw-text-3)] not-italic pl-3.5">{{ ex.zh }}</div>
-                    </div>
-                  </div>
-                  <!-- 完成提示 / 状态文字 -->
-                  <div class="h-12 flex justify-end flex-col">
-                    <div v-if="demoDone" class="mt-3 flex flex-col items-center gap-1">
-                      <div class="text-[1.1rem] text-[#16a34a] font-bold">{{ $t('demo_done') }}</div>
-                      <div class="text-sm text-blue-5">
-                        {{ $t('demo_press_space_next') }}
-                      </div>
-                    </div>
-                    <div v-else-if="demoFocused" class="mt-3 text-sm text-[var(--hw-text-3)]">
-                      {{ $t('demo_typing_hint') }}
-                    </div>
-                  </div>
-                  <!-- 进度点 -->
-                  <div class="flex gap-1.5 mt-2">
-                    <span
-                      v-for="(_, i) in demoWords"
-                      :key="i"
-                      class="w-1.5 h-1.5 rounded-full transition-colors duration-200"
-                      :class="i === demoIdx ? 'bg-[#7c3aed]' : 'bg-[var(--hw-border)]'"
-                    ></span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- ── 小程序码 — 独立卡片（不再混入 CTA 按钮旁） ── -->
-            <div class="mini-qr-card w-full box-border flex">
-              <NuxtImg
-                src="/imgs/mini.png"
-                :alt="$t('mini_program')"
-                class="w-24 h-24 rounded-xl shrink-0 border border-[var(--hw-border)]"
-              />
-              <div class="flex flex-col gap-0.5 flex-1 min-w-0">
-                <div class="text-lg font-semibold text-[var(--hw-text)]">{{ $t('mini_program') }}</div>
-                <div class="text-sm text-[var(--hw-text-3)] leading-[1.5]">{{ $t('mini_program_desc') }}</div>
-              </div>
-            </div>
-          </div>
-        </div>
+          <div class="card-title">{{ item.title }}</div>
+          <p class="card-desc">{{ item.desc }}</p>
+        </button>
       </section>
+
+      <div class="startup-toggle-row">
+        <label class="startup-checkbox">
+          <input type="checkbox" :checked="skipWelcomeOnBoot" @change="toggleAutoEnter" />
+          <span>下次启动直接进入上次学习页（可在「设置 → 通用设置」随时改回）</span>
+        </label>
+      </div>
     </main>
+
+    <footer class="welcome-footer">
+      <span>
+        {{ APP_NAME }} · 基于
+        <a :href="UPSTREAM_GITHUB" target="_blank" rel="noopener noreferrer">TypeWords (GPL-3.0)</a>
+        深度重构 · 数据全存本地 · 零广告零追踪
+      </span>
+      <div class="footer-links">
+        <NuxtLink to="/help">帮助与常见问题</NuxtLink>
+        <NuxtLink to="/setting?tab=about">关于与协议</NuxtLink>
+      </div>
+    </footer>
   </div>
 </template>
 
-<style scoped>
-/* CSS 变量主题令牌 */
-.hw {
-  --hw-bg: #f4f5f7;
-  --hw-bg-card: #ffffff;
-  --hw-bg-nav: rgba(244, 245, 247, 0.88);
-  --hw-border: #e2e4e8;
-  --hw-text: #0d0d0d;
-  --hw-text-2: #555e6e;
-  --hw-text-3: #585d66;
-  --hw-shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.06);
-  --hw-shadow-md: 0 4px 20px rgba(0, 0, 0, 0.09);
-  --hw-shadow-lg: 0 12px 48px rgba(0, 0, 0, 0.11);
-  background: var(--hw-bg);
-  color: var(--hw-text);
+<style scoped lang="scss">
+.welcome-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--color-primary);
+  color: var(--color-main-text);
+  padding: 1.4rem clamp(1.2rem, 4vw, 3rem);
+  box-sizing: border-box;
 }
 
-@font-face {
-  font-family: 'Garamond';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/l/font?kit=XoHg2Y_-T6Oo88RDZSQPp2sshj3I9QTcqzw&skey=509bbab0bec2784f&v=v18)
-    format('woff2');
-}
-
-/* Hero 标题艺术字体 */
-.hero-title {
-  font-family: Garamond, Georgia, 'Times New Roman', serif;
-  font-style: italic;
-  letter-spacing: 0.08em;
-}
-
-/* 核心价值 pill */
-.value-pill {
-  @apply inline-flex items-center gap-1.5 text-[.78rem] font-bold tracking-[.03em] px-3.5 py-1.5 rounded-full border;
-}
-.value-pill--purple {
-  @apply border-[rgba(124,58,237,.35)] text-[#7c3aed] bg-[rgba(124,58,237,.07)];
-}
-.value-pill--blue {
-  @apply border-[rgba(37,99,235,.35)] text-[#2563eb] bg-[rgba(37,99,235,.07)];
-}
-.value-pill--green {
-  @apply border-[rgba(16,185,129,.35)] text-[#059669] bg-[rgba(16,185,129,.07)];
-}
-
-/* 打字 Demo 输错抖动 */
-.demo-shake {
-  animation: demo-shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-}
-@keyframes demo-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-5px);
-  }
-  40% {
-    transform: translateX(5px);
-  }
-  60% {
-    transform: translateX(-4px);
-  }
-  80% {
-    transform: translateX(4px);
-  }
-}
-
-/* Demo 卡片空闲时边框呼吸动画 */
-.demo-idle-border {
-  animation: demo-border-pulse 2.4s ease-in-out infinite;
-}
-@keyframes demo-border-pulse {
-  0%,
-  100% {
-    border-color: var(--hw-border);
-  }
-  50% {
-    border-color: rgba(124, 58, 237, 0.45);
-  }
-}
-
-/* 点击引导文字 — 抖动 + 脉冲 */
-.demo-click-guide {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #7c3aed;
-  background: rgba(124, 58, 237, 0.09);
-  border: 1.5px solid rgba(124, 58, 237, 0.35);
-  border-radius: 999px;
-  padding: 8px 18px;
-  cursor: pointer;
-  animation: guide-attention 1.8s ease-in-out infinite;
-  backdrop-filter: blur(4px);
-}
-@keyframes guide-attention {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-    box-shadow: 0 0 0 0 rgba(124, 58, 237, 0);
-  }
-  30% {
-    transform: translateY(-3px) scale(1.03);
-    box-shadow: 0 4px 16px rgba(124, 58, 237, 0.18);
-  }
-  60% {
-    transform: translateY(0) scale(1);
-    box-shadow: 0 0 0 0 rgba(124, 58, 237, 0);
-  }
-  80% {
-    transform: translateY(-2px) scale(1.01);
-  }
-}
-
-/* 引导箭头弹跳 */
-.demo-bounce-arrow {
+.welcome-top {
+  max-width: 64rem;
+  width: 100%;
+  margin: 0 auto;
   display: flex;
   align-items: center;
-  justify-content: center;
-  color: rgba(124, 58, 237, 0.6);
-  margin-top: 6px;
-  animation: arrow-bounce 1.4s ease-in-out infinite;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
-@keyframes arrow-bounce {
-  0%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.6;
-  }
-  50% {
-    transform: translateY(5px);
-    opacity: 1;
+
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.95rem;
+  height: 1.95rem;
+  border-radius: 0.45rem;
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-line);
+  font-family: var(--word-font-family);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-article);
+
+  .accent {
+    color: var(--color-select-bg);
   }
 }
 
-/* 小程序码卡片 */
-.mini-qr-card {
-  @apply items-center gap-3 bg-[var(--hw-bg-card)] border border-[var(--hw-border)] rounded-xl px-4 py-3 shadow-[var(--hw-shadow-sm)] hover:border-[rgba(124,58,237,.4)] hover:shadow-[var(--hw-shadow-md)] transition-all duration-200;
+.brand-title {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-article);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.theme-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--color-line);
+  background: var(--color-second);
+}
+
+.theme-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.3rem 0.62rem;
+  border-radius: 0.45rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-main-text);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    background: var(--color-third);
+  }
+
+  &.active {
+    background: var(--color-card-bg);
+    border-color: var(--color-line);
+    color: var(--color-article);
+    font-weight: 600;
+  }
+}
+
+.chip-dot {
+  width: 0.68rem;
+  height: 0.68rem;
+  border-radius: 999px;
+  border: 1px solid;
+  flex-shrink: 0;
+}
+
+.top-link {
+  font-size: 0.86rem;
+  color: var(--color-sub-text);
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--color-line);
+  background: var(--color-card-bg);
+  transition: border-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    color: var(--color-article);
+    border-color: var(--color-select-bg);
+  }
+}
+
+.welcome-main {
+  max-width: 60rem;
+  width: 100%;
+  margin: 0 auto;
+  padding: 2rem 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.hero-block {
+  margin-bottom: 2.4rem;
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  color: var(--color-sub-text);
+  margin-bottom: 1rem;
+}
+
+.hero-rose-mark {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  transition: transform 0.25s ease;
+}
+
+.hero-block:hover .hero-rose-mark {
+  transform: rotate(-8deg) scale(1.06);
+}
+
+.type-blank-heading {
+  margin: 0 0 1rem;
+  font-family: var(--word-font-family);
+  font-size: clamp(2.6rem, 6vw, 4.2rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--color-article);
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+}
+
+.type-prefix {
+  color: var(--color-article);
+}
+
+.type-slot {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 6.2ch;
+  padding: 0 0.18em 0.04em;
+  margin-left: 0.06em;
+  border-bottom: 3px solid var(--color-select-bg);
+  color: var(--color-select-bg);
+  text-align: left;
+  transition: border-color 0.25s ease;
+
+  &.settled {
+    min-width: auto;
+    padding-right: 0.12em;
+  }
+}
+
+.slot-caret {
+  display: inline-block;
+  width: 2px;
+  height: 0.85em;
+  margin-left: 2px;
+  background: var(--color-select-bg);
+  vertical-align: -0.06em;
+  animation: blink-caret 1s steps(1, end) infinite;
+}
+
+.type-slot.settled .slot-caret {
+  opacity: 0.55;
+}
+
+@keyframes blink-caret {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.hero-tagline {
+  margin: 0;
+  font-size: clamp(0.96rem, 1.8vw, 1.12rem);
+  color: var(--color-sub-text);
+  line-height: 1.6;
+}
+
+.module-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  text-align: left;
+
+  @media (max-width: 820px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.module-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1.25rem 1.3rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--color-line);
+  background: var(--color-card-bg);
+  color: var(--color-main-text);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+
+  &:hover {
+    border-color: var(--color-select-bg);
+    background: var(--color-second);
+    transform: translateY(-2px);
+
+    .card-arrow {
+      color: var(--color-select-bg);
+      transform: translateX(2px);
+    }
+  }
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.card-tag {
+  font-family: var(--word-font-family);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--color-select-bg);
+  font-weight: 700;
+}
+
+.card-arrow {
+  font-size: 0.82rem;
+  color: var(--color-sub-text);
+  transition: color 0.18s ease, transform 0.18s ease;
+}
+
+.card-title {
+  font-size: 1.16rem;
+  font-weight: 700;
+  color: var(--color-article);
+}
+
+.card-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--color-sub-text);
+}
+
+.startup-toggle-row {
+  margin-top: 1.65rem;
+}
+
+.startup-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+  color: var(--color-sub-text);
+  cursor: pointer;
+  user-select: none;
+
+  input {
+    accent-color: var(--color-select-bg);
+    cursor: pointer;
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+
+  &:hover {
+    color: var(--color-article);
+  }
+}
+
+.welcome-footer {
+  max-width: 64rem;
+  width: 100%;
+  margin: 0 auto;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--color-sub-text);
+
+  a {
+    color: var(--color-link);
+  }
+}
+
+.footer-links {
+  display: flex;
+  gap: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot-caret {
+    animation: none;
+  }
 }
 </style>

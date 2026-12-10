@@ -359,6 +359,8 @@ export function useStartKeyboardEventListener() {
             e.code === 'Semicolon' ||
             e.code === 'Backspace' ||
             e.code === 'Space' ||
+            e.code === 'Backslash' ||
+            e.code === 'Backquote' ||
             // || e.code === 'Backquote'
             e.keyCode === 229) &&
           //当按下功能键时，不阻止事件传播

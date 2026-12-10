@@ -22,7 +22,6 @@ import { usePlayWordAudio } from '@/core/hooks/sound.ts'
 import { useInjectedDisplayPolicy } from '@/core/composables/practice-words/usePracticeDisplayPolicy.ts'
 import { EventKey, useEvents } from '@/core/utils/eventBus.ts'
 import { computed, ref, watch } from 'vue'
-import WordLookupPopover from '@/components/word/WordLookupPopover.vue'
 import { BaseButton, BaseIcon, Textarea, Toast, ToastComponent, Tooltip, VolumeIcon } from '@/base'
 import { useI18n } from 'vue-i18n'
 import { useWordOptions } from '@/core/hooks/dict.ts'
@@ -65,8 +64,9 @@ const store = useBaseStore()
 // ============ 音频 ============
 const playWordAudio = usePlayWordAudio()
 
-const volumeIconRef: any = $ref()
+let volumeIconRef: any = $ref()
 let isTypingWord = $ref(true)
+let followWriteSlipCount = 0
 
 const typingCoreRef = $ref<InstanceType<typeof WordTypingCore>>()
 const wordMetaPanelRef = $ref<InstanceType<typeof WordMetaPanel>>()
@@ -112,6 +112,11 @@ function onTypingCoreWrong() {
   if (props.practiceType === WordPracticeType.Identify) {
     emit('wrong', 'identifyTyping')
     return
+  }
+  // 可见跟写前两次按键手滑不记入 FSRS 错词，仅保留音效和红字纠错
+  if (props.practiceType === WordPracticeType.FollowWrite && !effective.value.isWordMasked) {
+    followWriteSlipCount++
+    if (followWriteSlipCount <= 2) return
   }
   emit('wrong')
 }
@@ -270,6 +275,7 @@ useOnKeyboardEventListener(
 
 function onResetWord() {
   isTypingWord = true
+  followWriteSlipCount = 0
   typeWordController.reset()
   editingNote = false
   noteInputValue = ''
@@ -465,7 +471,6 @@ useEvents([
         @wrong="emit('wrong')"
       />
     </div>
-    <WordLookupPopover />
   </div>
 </template>
 

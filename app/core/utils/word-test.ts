@@ -10,23 +10,31 @@ const WORD_COMMON_FACTOR = 1 << 16;
 const WORD_CONTAIN_SCORE = 1 << 20;
 const FUZZ_SCORE_BASE = 1 << 18;
 
+function getCoreTransSignature(word: Word): string {
+    const trans = word.trans ?? []
+    const core = trans.filter(t => (t.frequency ?? 2) >= 1)
+    const picked = core.length ? core : trans.slice(0, 1)
+    return picked.map(t => t.cn).join('')
+}
+
 function getTrans(word: Word): { cn: string, freq: number }[] {
     let rsMap = new Map<string, { cn: string, freq: number }>();
-    word.trans.forEach(item => {
+    (word.trans ?? []).forEach(item => {
+        const freq = item.frequency ?? 1;
         let target = rsMap.get(item.cn);
         if (target) {
-            target.freq += item.frequency || 0;
+            target.freq += freq;
             rsMap.set(item.cn, target);
         } else {
-            rsMap.set(item.cn, { cn: item.cn, freq: item.frequency || 0 });
+            rsMap.set(item.cn, { cn: item.cn, freq });
         }
     })
     return Array.from(rsMap.values());
 }
 
 function calCommon(str1: string, str2: string): number {
-    str1 = str1.toLowerCase();
-    str2 = str2.toLowerCase();
+    str1 = str1.toLowerCase().replace(/[\s,，;；。、（）().·/]/g, '');
+    str2 = str2.toLowerCase().replace(/[\s,，;；。、（）().·/]/g, '');
     let rs = 0;
     let set1 = new Set(str1.split(''));
     let set2 = new Set(str2.split(''));
@@ -65,7 +73,7 @@ function calSimilarity(word1: Word, word2: Word): number {
         }
     })
 
-    similarity += calCommon(word1Trans.map(item => item.cn).join(''), word2Trans.map((item) => item.cn).join('')) * TRANS_CHARS_COMMON_FACTOR;
+    similarity += calCommon(getCoreTransSignature(word1), getCoreTransSignature(word2)) * TRANS_CHARS_COMMON_FACTOR;
     similarity += calCommon(word1.word, word2.word) * WORD_COMMON_FACTOR;
     if (
         word1.word.includes(word2.word) ||
@@ -74,16 +82,17 @@ function calSimilarity(word1: Word, word2: Word): number {
         similarity += WORD_CONTAIN_SCORE;
     }
     if (
-        word1.relWords.rels.findIndex(rel => rel.words.findIndex(word => word.c === word2.word) !== -1) !== -1 ||
-        word2.relWords.rels.findIndex(rel => rel.words.findIndex(word => word.c === word1.word) !== -1) !== -1
+        (word1.relWords?.rels ?? []).findIndex(rel => rel.words.findIndex(word => word.c === word2.word) !== -1) !== -1 ||
+        (word2.relWords?.rels ?? []).findIndex(rel => rel.words.findIndex(word => word.c === word1.word) !== -1) !== -1
     ) {
         similarity += WORD_CONTAIN_SCORE;
-        // console.log('relWords', word1.word, word2.word)
     }
     return similarity + Math.pow(Math.random(), 2) * FUZZ_SCORE_BASE;
 }
 
 export function buildQuestion(word: Word, list: Word[], maxCount: number = 4): Question {
+    const wordCoreSig = getCoreTransSignature(word)
+    const wordAllSig = (word.trans ?? []).map(t => t.cn).join('')
     let similarityList: { word: Word, similarity: number }[] = []
     for (let i = 0; i < list.length; i++) {
         const item = list[i]
@@ -92,7 +101,8 @@ export function buildQuestion(word: Word, list: Word[], maxCount: number = 4): Q
         const itemStr = item.word.toLowerCase()
         if (wordStr === itemStr) continue
 
-        if (word.trans.map(t => t.cn).join('') === item.trans.map(t => t.cn).join('')) continue
+        if (wordAllSig === (item.trans ?? []).map(t => t.cn).join('')) continue
+        if (wordCoreSig && wordCoreSig === getCoreTransSignature(item)) continue
 
         const similarity = calSimilarity(word, item)
         similarityList.push({ word: item, similarity })

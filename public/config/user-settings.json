@@ -1,0 +1,5 @@
+{
+  "_comment": "TypeScene 外部配置覆盖文件（免构建热生效）。由你或你的 AI Agent 修改 settings 字段并更新 _revision（任意新字符串或递增数字）后，刷新页面即可自动应用；_revision 为 0 时忽略。",
+  "_revision": 0,
+  "settings": {}
+}

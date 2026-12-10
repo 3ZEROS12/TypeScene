@@ -17,6 +17,7 @@ import { useSettingStore } from '../stores/setting'
 import { ref } from 'vue'
 import { PRACTICE_ARTICLE_CACHE, PRACTICE_WORD_CACHE } from '../utils/cache'
 import { usePracticeArticlePersistence, usePracticeWordPersistence } from '../composables/usePracticePersistence.ts'
+import { exportSceneStorageSnapshot } from '../utils/scenes.ts'
 import type { BackupData } from '../types'
 
 export function useExport() {
@@ -39,6 +40,10 @@ export function useExport() {
         dict: {
           version: SAVE_DICT_KEY.version,
           val: shakeCommonDict(store.$state),
+        },
+        scenes: {
+          version: 1,
+          val: exportSceneStorageSnapshot(),
         },
         [PRACTICE_WORD_CACHE.key]: {
           version: PRACTICE_WORD_CACHE.version,

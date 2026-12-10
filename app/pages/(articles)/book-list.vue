@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { resourceWrap, useNav } from '@/core/utils'
+import { useNav } from '@/core/utils'
+import { useDictListJson } from '@/core/utils/dictList'
 import { BaseButton, BaseIcon, BasePage, BackIcon } from '@/base'
 import type { DictResource } from '@/core/types/types.ts'
 import { useRuntimeStore } from '@/core/stores/runtime.ts'
@@ -8,7 +9,6 @@ import DictList from '@/components/list/DictList.vue'
 import { useRouter } from 'vue-router'
 import { computed } from 'vue'
 import { getDefaultDict } from '@/core/types/func.ts'
-import { useFetch } from '@vueuse/core'
 import { DICT_LIST } from '@/core/config/env.ts'
 import { BaseInput } from '@/base'
 
@@ -28,7 +28,7 @@ async function getDictDetail(val: DictResource) {
 
 let showSearchInput = $ref(false)
 let searchKey = $ref('')
-const { data: bookList, isFetching } = useFetch<DictResource[]>(resourceWrap(DICT_LIST.ARTICLE.ALL)).json()
+const { data: bookList, isFetching } = useDictListJson<DictResource & { hidden?: boolean }>(DICT_LIST.ARTICLE.ALL)
 
 const list = $computed(() => {
   return bookList.value?.filter(item => !item.hidden)

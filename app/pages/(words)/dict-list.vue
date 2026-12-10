@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { _nextTick, groupBy, isMobile, loadJsLib, resourceWrap, useNav } from '@/core/utils'
+import { _nextTick, groupBy, isMobile, loadJsLib, useNav } from '@/core/utils'
+import { useDictListJson } from '@/core/utils/dictList'
 import { BackIcon, BaseButton, BaseIcon, BaseInput, BasePage } from '@/base'
 import type { DictResource } from '@/core/types/types.ts'
 import { useRuntimeStore } from '@/core/stores/runtime.ts'
@@ -10,7 +11,6 @@ import { useBaseStore } from '@/core/stores/base.ts'
 import { useRouter } from 'vue-router'
 import { computed, watch } from 'vue'
 import { getDefaultDict } from '@/core/types/func.ts'
-import { useFetch } from '@vueuse/core'
 import { DICT_LIST, LIB_JS_URL, TourConfig } from '@/core/config/env.ts'
 import { useSettingStore } from '@/core/stores/setting.ts'
 
@@ -43,14 +43,14 @@ function groupByDictTags(dictList: DictResource[]) {
   }, {})
 }
 
-const { data: dict_list, isFetching } = useFetch(resourceWrap(DICT_LIST.WORD.ALL)).json()
+const { data: dict_list, isFetching } = useDictListJson(DICT_LIST.WORD.ALL)
 
 const groupedByCategoryAndTag = $computed(() => {
   let data = []
   if (!dict_list.value) return data
   const groupByCategory = groupBy(dict_list.value, 'category')
   for (const [key, value] of Object.entries(groupByCategory)) {
-    data.push([key, groupByDictTags(value)])
+    data.push([key, groupByDictTags(value as DictResource[])])
   }
   // ;[data[2], data[3]] = [data[3], data[2]]
   // console.log('data', data)
@@ -138,7 +138,7 @@ watch(dict_list, val => {
       <div class="w-full" v-else>
         <DictGroup
           v-for="item in groupedByCategoryAndTag"
-          :select-id="store.sdict.id"
+          :select-id="String(store.sdict.id ?? '')"
           @selectDict="selectDict"
           quantifier="词"
           :groupByTag="item[1]"

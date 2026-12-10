@@ -64,6 +64,10 @@ export interface Article {
   sections: Sentence[][]
   audioSrc: string
   audioFileId: string
+  /** 代码练习：保留每行缩进，且行末不补空格 */
+  preserveIndent?: boolean
+  /** 代码练习：等宽字体显示 */
+  monospace?: boolean
   lrcPosition?: number[][]
   nameList?: string[]
   questions?: {
@@ -184,7 +188,7 @@ export interface Snapshot {
     setting: string
     [PRACTICE_WORD_CACHE.key]: string
     [PRACTICE_ARTICLE_CACHE.key]: string
-    [APP_VERSION.key]: number
+    [APP_VERSION.key]?: number
   }
 }
 
@@ -193,9 +197,10 @@ export interface BackupData {
   val: {
     dict: SaveData
     setting: SaveData
-    [PRACTICE_WORD_CACHE.key]: SaveData
-    [PRACTICE_ARTICLE_CACHE.key]: SaveData
-    [APP_VERSION.key]: number
+    scenes?: SaveData
+    [PRACTICE_WORD_CACHE.key]: SaveData | null
+    [PRACTICE_ARTICLE_CACHE.key]: SaveData | null
+    [APP_VERSION.key]?: number | null
   }
 }
 

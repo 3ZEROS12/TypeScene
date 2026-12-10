@@ -2,10 +2,10 @@
 import { watch } from 'vue'
 import { BaseButton, Dialog } from '@/base'
 import { useExport } from '@/core/hooks/export'
-import { IS_DEV } from '@/core/config/env.ts'
+import { APP_NAME } from '@/core/config/env.ts'
 import { Toast } from '~/base'
 
-const model = defineModel()
+const model = defineModel<boolean>({ default: false })
 
 const { loading: backupLoading, exportData } = useExport()
 
@@ -21,7 +21,7 @@ async function onBackup() {
   if (disabled) {
     return Toast.success('已跳过导出')
   }
-  await exportData('已自动备份数据', 'TypeWords数据备份.zip')
+  await exportData('已自动备份数据', `${APP_NAME}数据备份.zip`)
 }
 </script>
 

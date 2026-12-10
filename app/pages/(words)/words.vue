@@ -24,11 +24,11 @@ import {
   isMobile,
   loadJsLib,
   msToHourMinute,
-  resourceWrap,
   type ShufflePracticeSetting,
   total,
   useNav,
 } from '@/core/utils'
+import { fetchDictListJson, useDictListJson } from '@/core/utils/dictList'
 import type { DictResource, Statistics } from '@/core/types/types.ts'
 import { onMounted, onUnmounted, watch } from 'vue'
 import { useRuntimeStore } from '@/core/stores/runtime.ts'
@@ -37,13 +37,10 @@ import { getDefaultDict } from '@/core/types/func.ts'
 import PracticeSettingDialog from '@/components/word/PracticeSettingDialog.vue'
 import ChangeLastPracticeIndexDialog from '@/components/word/ChangeLastPracticeIndexDialog.vue'
 import { useSettingStore } from '@/core/stores/setting.ts'
-import { useFetch } from '@vueuse/core'
 import {
   APP_NAME,
   DICT_LIST,
   LIB_JS_URL,
-  Old_Host,
-  Origin,
   TourConfig,
   WordPracticeModeNameMap,
   WordPracticeModeUrlMap,
@@ -217,7 +214,7 @@ async function init() {
   let studyIndex = store.word.studyIndex
   if (studyIndex >= 3) {
     if (!store.sdict.custom && !store.sdict.words.length) {
-      let dictList = await fetch(resourceWrap(DICT_LIST.WORD.ALL)).then(r => r.json())
+      let dictList = await fetchDictListJson(DICT_LIST.WORD.ALL)
       let dict = await _getDictDataByUrl(store.sdict)
       let r = dictList.find(v => [v.enName, v.id].includes(store.sdict.id))
       if (r) {
@@ -283,20 +280,10 @@ async function startPractice(practiceMode: WordPracticeMode, resetCache: boolean
     }
 
     settingStore.wordPracticeMode = practiceMode
-
-    window.umami?.track('startStudyWord', {
-      name: store.sdict.name,
-      index: String(store.sdict.lastLearnIndex),
-      perDayStudyNumber: String(store.sdict.perDayStudyNumber),
-      custom: store.sdict.custom,
-      complete: store.sdict.complete,
-      wordPracticeMode: String(settingStore.wordPracticeMode),
-    })
     //把是否是第一次设置为false
     if (settingStore.first) settingStore.first = false
     nav(WordPracticeModeUrlMap[practiceMode] + '/' + store.sdict.id, {}, practiceData)
   } else {
-    window.umami?.track('no-dict')
     Toast.warning('请先选择一本词典')
   }
 }
@@ -503,15 +490,6 @@ async function onShufflePracticeSettingOk(setting: ShufflePracticeSetting) {
   await resetCacheData()
   settingStore.wordPracticeMode = editingWordPracticeMode
 
-  window.umami?.track('startStudyWord', {
-    name: store.sdict.name,
-    index: store.sdict.lastLearnIndex,
-    perDayStudyNumber: store.sdict.perDayStudyNumber,
-    custom: store.sdict.custom,
-    complete: store.sdict.complete,
-    wordPracticeMode: settingStore.wordPracticeMode,
-  })
-
   const result = getShufflePracticeWords(store.sdict.words, setting, store.getIgnoreWordsSet())
   practiceData.taskWords.review = result.words
   nav(
@@ -534,7 +512,7 @@ async function saveLastPracticeIndex(e) {
   Toast.success('修改成功')
 }
 
-const { data: recommendDictList, isFetching } = useFetch(resourceWrap(DICT_LIST.WORD.RECOMMENDED)).json()
+const { data: recommendDictList, isFetching } = useDictListJson(DICT_LIST.WORD.RECOMMENDED)
 
 const systemPracticeText = $computed(() => {
   if (settingStore.wordPracticeMode === WordPracticeMode.Free) {
@@ -548,11 +526,6 @@ const systemPracticeText = $computed(() => {
   }
 })
 
-let isOldHost = $ref(false)
-onMounted(() => {
-  isOldHost = window.location.host === Old_Host
-})
-
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', onvisibilitychange)
 })
@@ -560,16 +533,10 @@ onUnmounted(() => {
 
 <template>
   <BasePage>
-    <div class="my-100 text-4xl font-bold text-red" v-if="isOldHost">
-      已启用新域名
-      <a class="mr-4" :href="`${Origin}/words?from_old_site=1`">{{ Origin }}</a
-      >当前 2study.top 域名将在 7 月 3 号停止使用
-    </div>
-
     <div class="card flex flex-col md:flex-row gap-4">
       <div class="flex-1 flex flex-col justify-between">
         <div class="flex gap-3">
-          <div class="p-1 center rounded-full bg-white">
+          <div class="p-1 center rounded-full bg-[var(--color-second)] border border-[var(--color-line)]">
             <IconFluentBookNumber20Filled class="text-xl color-link" />
           </div>
           <div @click="goDictDetail(store.sdict)" class="text-2xl font-bold cursor-pointer">
@@ -631,7 +598,7 @@ onUnmounted(() => {
       <div class="flex-1 mt-4 md:mt-0" :class="!store.sdict.id && 'opacity-30 cursor-not-allowed'">
         <div class="flex justify-between">
           <div class="flex items-center gap-2">
-            <div class="p-2 center rounded-full bg-white">
+            <div class="p-2 center rounded-full bg-[var(--color-second)] border border-[var(--color-line)]">
               <IconFluentStar20Filled class="text-lg color-amber" />
             </div>
             <div class="text-xl font-bold">
@@ -644,7 +611,7 @@ onUnmounted(() => {
           </div>
           <div class="flex gap-1 items-center" v-if="store.sdict.id">
             {{ $t('daily_goal') }}
-            <div style="color: #ac6ed1" class="bg-third px-2 h-10 flex center text-2xl rounded">
+            <div class="bg-third color-[var(--color-select-bg)] px-2 h-10 flex center text-2xl font-bold rounded">
               {{ store.sdict.id ? store.sdict.perDayStudyNumber : 0 }}
             </div>
             {{ $t('words_count') }}
@@ -878,12 +845,12 @@ onUnmounted(() => {
   <Dialog v-model="showStudyDayDialog" :title="studyDayDialogTitle" :footer="false" :padding="true">
     <div
       v-if="!studyDayRecords.length && !(isStudyDayKeyToday(selectedStudyDateKey) && todayCacheMs > 0)"
-      class="text-gray-500 py-6 text-center"
+      class="color-[var(--color-sub-text)] py-6 text-center"
     >
       当日无学习记录
     </div>
     <ul v-if="studyDayRecords.length" class="study-day-list max-h-70vh overflow-y-auto space-y-3">
-      <li v-for="(row, idx) in studyDayRecords" :key="idx" class="border-b border-gray-200 pb-3 last:border-0">
+      <li v-for="(row, idx) in studyDayRecords" :key="idx" class="border-b border-[var(--color-line)] pb-3 last:border-0">
         <div class="flex items-center gap-2">
           <span class="font-medium">{{ row.dictName }}</span>
           <span
@@ -898,7 +865,7 @@ onUnmounted(() => {
             {{ { start: '学习开始', middle: '学习中', end: '学习结束' }[row.sessionRole] }}
           </span>
         </div>
-        <div class="text-sm text-gray-600 mt-1">
+        <div class="text-sm color-[var(--color-sub-text)] mt-1">
           时长 {{ msToHourMinute(row.spend) }} · 新学 {{ row.new }} · 复习 {{ row.review }} · 错词 {{ row.wrong }}
           <template v-if="row.total"> · 共 {{ row.total }} 词</template>
         </div>
@@ -910,14 +877,15 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .stat {
   @apply w-49% box-border flex flex-col items-center justify-center rounded-xl p-2 bg-[var(--bg-history)];
-  border: 1px solid gainsboro;
+  border: 1px solid var(--color-line);
 
   .num {
-    @apply color-[#409eff] text-4xl font-bold;
+    @apply text-4xl font-bold;
+    color: var(--color-select-bg);
   }
 
   .txt {
-    @apply color-gray-500;
+    color: var(--color-sub-text);
   }
 }
 

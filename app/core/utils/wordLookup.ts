@@ -1,4 +1,7 @@
 import { queryWord } from '../apis/words.ts'
+import { AppEnv } from '../config/env.ts'
+import { useBaseStore } from '../stores/base.ts'
+import { withAppBaseURL } from './base-url.ts'
 import type { Word } from '../types/types.ts'
 
 const lookupCache = new Map<string, Word | null>()
@@ -9,28 +12,401 @@ export interface WordLookupResolution {
   data: Word | null
 }
 
+/** 常见不规则变形 -> 原形 */
+const IRREGULAR_FORMS: Record<string, string> = {
+  went: 'go',
+  gone: 'go',
+  taken: 'take',
+  took: 'take',
+  seen: 'see',
+  saw: 'see',
+  came: 'come',
+  made: 'make',
+  said: 'say',
+  told: 'tell',
+  thought: 'think',
+  bought: 'buy',
+  brought: 'bring',
+  caught: 'catch',
+  taught: 'teach',
+  felt: 'feel',
+  left: 'leave',
+  kept: 'keep',
+  slept: 'sleep',
+  built: 'build',
+  sent: 'send',
+  spent: 'spend',
+  lent: 'lend',
+  meant: 'mean',
+  learnt: 'learn',
+  dealt: 'deal',
+  lost: 'lose',
+  won: 'win',
+  held: 'hold',
+  stood: 'stand',
+  understood: 'understand',
+  found: 'find',
+  known: 'know',
+  knew: 'know',
+  grew: 'grow',
+  grown: 'grow',
+  threw: 'throw',
+  thrown: 'throw',
+  flew: 'fly',
+  flown: 'fly',
+  drew: 'draw',
+  drawn: 'draw',
+  wrote: 'write',
+  written: 'write',
+  chose: 'choose',
+  chosen: 'choose',
+  spoke: 'speak',
+  spoken: 'speak',
+  broke: 'break',
+  broken: 'break',
+  woke: 'wake',
+  woken: 'wake',
+  drove: 'drive',
+  driven: 'drive',
+  rode: 'ride',
+  ridden: 'ride',
+  rose: 'rise',
+  risen: 'rise',
+  fell: 'fall',
+  fallen: 'fall',
+  gave: 'give',
+  given: 'give',
+  ate: 'eat',
+  eaten: 'eat',
+  began: 'begin',
+  begun: 'begin',
+  drank: 'drink',
+  drunk: 'drink',
+  ran: 'run',
+  sang: 'sing',
+  sung: 'sing',
+  sank: 'sink',
+  sunk: 'sink',
+  swam: 'swim',
+  swum: 'swim',
+  paid: 'pay',
+  laid: 'lay',
+  led: 'lead',
+  read: 'read',
+  met: 'meet',
+  sat: 'sit',
+  shot: 'shoot',
+  children: 'child',
+  men: 'man',
+  women: 'woman',
+  feet: 'foot',
+  teeth: 'tooth',
+  mice: 'mouse',
+  lives: 'life',
+  leaves: 'leaf',
+  wolves: 'wolf',
+  knives: 'knife',
+  halves: 'half',
+  selves: 'self',
+}
+
+const DOUBLED_CONSONANT_RE = /(bb|dd|gg|ll|mm|nn|pp|rr|tt)$/
+
 export function stripWordPunctuation(word: string): string {
   return word.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '')
 }
 
+/** 生成查词候选：原词、小写、常见不规则变形以及规则词形还原结果（按优先级去重） */
 export function normalizeWordForLookup(raw: string): string[] {
-  const query = raw.trim()
-  return query ? [query] : []
+  const token = stripWordPunctuation(raw.trim())
+  if (!token) return []
+
+  const candidates: string[] = []
+  const push = (value: string) => {
+    if (!value) return
+    if (!candidates.includes(value)) candidates.push(value)
+  }
+
+  push(token)
+  const lower = token.toLowerCase()
+  push(lower)
+
+  const irregular = IRREGULAR_FORMS[lower]
+  if (irregular) push(irregular)
+
+  if (lower.endsWith('ies') && lower.length > 4) {
+    push(`${lower.slice(0, -3)}y`)
+  }
+  if (lower.endsWith('ves') && lower.length > 4) {
+    push(`${lower.slice(0, -3)}f`)
+    push(`${lower.slice(0, -3)}fe`)
+  }
+  if (lower.endsWith('es') && lower.length > 3) {
+    push(lower.slice(0, -2))
+    push(lower.slice(0, -1))
+  }
+  if (
+    lower.endsWith('s') &&
+    lower.length > 2 &&
+    !lower.endsWith('ss') &&
+    !lower.endsWith('us') &&
+    !lower.endsWith('is')
+  ) {
+    push(lower.slice(0, -1))
+  }
+  if (lower.endsWith('ied') && lower.length > 4) {
+    push(`${lower.slice(0, -3)}y`)
+  }
+  if (lower.endsWith('ed') && lower.length > 3) {
+    const base = lower.slice(0, -2)
+    push(base)
+    push(`${base}e`)
+    if (DOUBLED_CONSONANT_RE.test(base)) push(base.slice(0, -1))
+  }
+  if (lower.endsWith('ing') && lower.length > 4) {
+    const base = lower.slice(0, -3)
+    push(base)
+    push(`${base}e`)
+    if (DOUBLED_CONSONANT_RE.test(base)) push(base.slice(0, -1))
+  }
+  if ((lower.endsWith('er') || lower.endsWith('est')) && lower.length > 4) {
+    const suffix = lower.endsWith('est') ? 'est' : 'er'
+    const base = lower.slice(0, -suffix.length)
+    push(base)
+    push(`${base}e`)
+    if (DOUBLED_CONSONANT_RE.test(base)) push(base.slice(0, -1))
+    if (base.endsWith('i')) push(`${base.slice(0, -1)}y`)
+  }
+
+  return candidates
 }
 
-/** 平台无关的查词入口：严格按用户点击的原词查询一次，不做大小写或词形转换。 */
+const LOCAL_DICT_FILES = [
+  'WPME_Roots.json',
+  'Oxford5000.json',
+  'IELTS_3_T.json',
+  'IELTSVocabularyBible.json',
+  'TOEFL_Writing_HighFreq.json',
+  'CET4_T.json',
+  'Longman_Communication_3000.json',
+]
+
+const localWordIndex = new Map<string, Word>()
+const commonWordSet = new Set<string>()
+let localIndexPromise: Promise<void> | null = null
+let localIndexLoaded = false
+
+function indexKey(word: string | undefined): string {
+  return stripWordPunctuation((word ?? '').trim()).toLowerCase()
+}
+
+function wordRichness(word: Word): number {
+  let score = 0
+  if (word.phonetic0?.trim()) score += 4
+  if (word.phonetic1?.trim()) score += 4
+  if (Array.isArray(word.trans)) score += word.trans.filter(item => item?.cn?.trim()).length * 2
+  if (Array.isArray(word.phrases)) score += word.phrases.length
+  if (Array.isArray(word.sentences)) score += word.sentences.length * 0.5
+  return score
+}
+
+async function loadLocalWordIndex() {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return
+  for (const indexPath of ['/dicts/en/word/lookup_index.local.json', '/dicts/en/word/lookup_index.json']) {
+    try {
+      const res = await fetch(withAppBaseURL(indexPath))
+      if (!res.ok) continue
+      const payload = await res.json()
+      const words = Array.isArray(payload?.words) ? (payload.words as Word[]) : null
+      if (words && words.length > 0) {
+        for (const word of words) {
+          addToIndex(localWordIndex, word)
+        }
+        if (Array.isArray(payload?.common)) {
+          for (const key of payload.common) {
+            if (typeof key === 'string' && key) commonWordSet.add(key)
+          }
+        }
+        return
+      }
+    } catch {}
+  }
+
+  await Promise.all(
+    LOCAL_DICT_FILES.map(async file => {
+      try {
+        const res = await fetch(withAppBaseURL(`/dicts/en/word/${file}`))
+        if (!res.ok) return
+        const data = await res.json()
+        if (!Array.isArray(data)) return
+        const isCommonFile = file === 'Longman_Communication_3000.json'
+        for (const word of data as Word[]) {
+          addToIndex(localWordIndex, word)
+          if (isCommonFile) {
+            const k = indexKey(word?.word)
+            if (k) commonWordSet.add(k)
+          }
+        }
+      } catch {}
+    })
+  )
+}
+
+/** 懒加载本地词库索引（单例 Promise，只加载一次，失败也静默忽略） */
+export function ensureLocalWordIndex(): Promise<void> {
+  if (localIndexLoaded) return Promise.resolve()
+  if (!localIndexPromise) {
+    localIndexPromise = loadLocalWordIndex()
+      .catch(() => {})
+      .then(() => {
+        localIndexLoaded = true
+      })
+  }
+  return localIndexPromise
+}
+
+/** 当前已加载的词典词表（学习词典 + 全部词书） */
+function loadedWordPools(): Word[][] {
+  const baseStore = useBaseStore()
+  const pools: Word[][] = []
+  const studyWords = baseStore.sdict?.words
+  if (Array.isArray(studyWords)) pools.push(studyWords)
+  const bookList = baseStore.word?.bookList
+  if (Array.isArray(bookList)) {
+    for (const book of bookList) {
+      if (Array.isArray(book?.words)) pools.push(book.words)
+    }
+  }
+  return pools
+}
+
+function mergeWordEntries(richer: Word, other: Word): Word {
+  const baseTrans = Array.isArray(richer.trans) ? richer.trans : []
+  const extraTrans = Array.isArray(other.trans) ? other.trans : []
+  if (!extraTrans.length) return richer
+  const seenPos = new Set(baseTrans.map(t => String(t?.pos ?? '').trim().toLowerCase()))
+  const merged = [...baseTrans]
+  let changed = false
+  for (const item of extraTrans) {
+    if (!item?.cn?.trim()) continue
+    const posKey = String(item.pos ?? '').trim().toLowerCase()
+    if (!seenPos.has(posKey)) {
+      seenPos.add(posKey)
+      merged.push(item)
+      changed = true
+    }
+  }
+  return changed ? { ...richer, trans: merged } : richer
+}
+
+function addToIndex(index: Map<string, Word>, word: Word | null | undefined) {
+  if (!word) return
+  const key = indexKey(word.word)
+  if (!key) return
+  const existing = index.get(key)
+  if (!existing) {
+    index.set(key, word)
+    return
+  }
+  if (wordRichness(word) > wordRichness(existing)) {
+    index.set(key, mergeWordEntries(word, existing))
+  } else {
+    index.set(key, mergeWordEntries(existing, word))
+  }
+}
+
+const poolIndexCache = new WeakMap<Word[], { length: number; index: Map<string, Word> }>()
+
+/** 词书词表的查找索引，按数组长度失效（词书加载/追加后自动重建） */
+function poolIndex(pool: Word[]): Map<string, Word> {
+  const cached = poolIndexCache.get(pool)
+  if (cached && cached.length === pool.length) return cached.index
+  const index = new Map<string, Word>()
+  for (const word of pool) addToIndex(index, word)
+  poolIndexCache.set(pool, { length: pool.length, index })
+  return index
+}
+
+function findInLoadedDictionaries(candidates: string[]): Word | null {
+  let pools: Word[][]
+  try {
+    pools = loadedWordPools()
+  } catch {
+    return null
+  }
+  if (!pools.length) return null
+
+  for (const pool of pools) {
+    const index = poolIndex(pool)
+    if (!index.size) continue
+    for (const candidate of candidates) {
+      const hit = index.get(candidate.toLowerCase())
+      if (hit) return hit
+    }
+  }
+  return null
+}
+
+/** 判断词（含常见词形变体）是否属于朗文 3000 常用词 */
+export function isCommonLocalWord(rawWord: string): boolean {
+  const token = stripWordPunctuation((rawWord ?? '').trim())
+  if (!token) return false
+  const candidates = normalizeWordForLookup(token)
+  const lower = token.toLowerCase()
+  if (lower.endsWith('ly') && lower.length > 5) {
+    candidates.push(lower.slice(0, -2))
+    if (lower.endsWith('ily')) candidates.push(`${lower.slice(0, -3)}y`)
+  }
+  for (const candidate of candidates) {
+    if (commonWordSet.has(candidate.toLowerCase())) return true
+  }
+  return false
+}
+
+/** 同步查本地词库（已加载的词典 + 已加载的本地索引），不发网络请求 */
+export function peekLocalWord(rawWord: string): Word | null {
+  const candidates = normalizeWordForLookup(rawWord)
+  if (!candidates.length) return null
+
+  const loadedHit = findInLoadedDictionaries(candidates)
+  if (loadedHit) return loadedHit
+
+  for (const candidate of candidates) {
+    const hit = localWordIndex.get(candidate.toLowerCase())
+    if (hit) return hit
+  }
+  return null
+}
+
+/** 查词入口：优先命中本地词库，只有本地没有时才请求在线词典。 */
 export async function resolveWordLookup(rawWord: string): Promise<WordLookupResolution> {
-  const query = rawWord.trim()
+  const query = stripWordPunctuation(rawWord.trim())
   const candidates = normalizeWordForLookup(rawWord)
   if (!query) return { query: '', candidates, data: null }
 
-  if (lookupCache.has(query)) {
-    return { query, candidates, data: lookupCache.get(query) ?? null }
+  const cacheKey = query.toLowerCase()
+  const cached = lookupCache.get(cacheKey)
+  if (cached) return { query, candidates, data: cached }
+
+  let data = peekLocalWord(query)
+  if (!data && !localIndexLoaded) {
+    await ensureLocalWordIndex()
+    data = peekLocalWord(query)
+  }
+  if (data) {
+    lookupCache.set(cacheKey, data)
+    return { query, candidates, data }
   }
 
-  const res = await queryWord({ word: query })
-  const data = res.success && res.data ? res.data : null
-  lookupCache.set(query, data)
+  if (AppEnv.CAN_REQUEST) {
+    try {
+      const res = await queryWord({ word: query })
+      data = res.success && res.data ? res.data : null
+    } catch {
+      data = null
+    }
+  }
+  if (data) lookupCache.set(cacheKey, data)
   return { query, candidates, data }
 }
 
@@ -82,10 +458,7 @@ export function buildHighlightedHtml(
 ): string {
   if (!text || !highlightWord) return text
 
-  const classNames = [
-    options.highLight !== false ? 'highlight-word' : '',
-    options.dictation ? 'word-shadow' : '',
-  ]
+  const classNames = [options.highLight !== false ? 'highlight-word' : '', options.dictation ? 'word-shadow' : '']
     .filter(Boolean)
     .join(' ')
   const wrap = (match: string) => `<span class="${classNames}">${match}</span>`

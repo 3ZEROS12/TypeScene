@@ -36,6 +36,12 @@ provide(
   @apply shadow-lg flex flex-col h-full rounded-xl;
 }
 
+@media (min-width: 1440px) and (max-width: 1680px) {
+  .panel {
+    max-width: calc(100vw - var(--word-panel-margin-left) - 3.75rem);
+  }
+}
+
 @media (max-width: 768px) {
   .panel {
     width: 90vw;

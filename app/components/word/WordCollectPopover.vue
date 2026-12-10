@@ -70,7 +70,7 @@ async function confirmCreateDict() {
   creatingLoading = true
   const result = await createCustomDict(wordCollectPickerState.newDictName)
   creatingLoading = false
-  if (!result.ok) {
+  if ('reason' in result) {
     if (result.reason === 'duplicate') Toast.warning($t('name_already_exists'))
     else if (result.reason === 'api') Toast.error($t('add_failed'))
     return

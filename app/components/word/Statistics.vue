@@ -11,7 +11,6 @@ import isBetween from 'dayjs/plugin/isBetween'
 import { defineAsyncComponent, inject, watch } from 'vue'
 import isoWeek from 'dayjs/plugin/isoWeek'
 import { msToHourMinute } from '@/core/utils'
-import ChannelIcons from '@/components/channel-icons/ChannelIcons.vue'
 import { useI18n } from 'vue-i18n'
 
 dayjs.extend(isoWeek)
@@ -56,7 +55,6 @@ function calcWeekList() {
 // 监听 model 弹窗打开时重新计算
 watch([model, () => props.loading], ([open, loading]) => {
   if (open && !loading) {
-    console.log('计算本周学习记录')
     calcWeekList() // 计算本周学习记录
   }
 })
@@ -102,9 +100,7 @@ const encouragementText = $computed(() => {
     <div class="p-8 pr-3 bg-[var(--bg-card-primary)] min-w-130 rounded-2xl">
       <!-- Header Section -->
       <div class="text-center relative">
-        <div
-          class="text-3xl font-bold mb-2 bg-gradient-to-r from-purple-500 to-purple-700 bg-clip-text text-transparent"
-        >
+        <div class="text-3xl font-bold mb-2 color-[var(--color-article)]">
           <div>🎉 {{ $t('daily_task_complete') }}</div>
         </div>
         <p class="font-medium text-lg">{{ encouragementText }}</p>
@@ -114,25 +110,25 @@ const encouragementText = $computed(() => {
         <div class="space-y-4" v-opacity="!loading">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div class="item">
-              <IconFluentClock20Regular class="text-purple-500" />
+              <IconFluentClock20Regular class="color-[var(--color-select-bg)]" />
               <div class="text-sm mb-1 font-medium">{{ $t('study_duration') }}</div>
               <div class="text-xl font-bold">{{ msToHourMinute(statStore.spend, true) }}</div>
             </div>
 
             <div class="item">
-              <IconFluentTarget20Regular class="text-purple-500" />
+              <IconFluentTarget20Regular class="color-[var(--color-select-bg)]" />
               <div class="text-sm mb-1 font-medium">{{ $t('accuracy_rate') }}</div>
               <div class="text-xl font-bold">{{ accuracyRate }}%</div>
             </div>
 
             <div class="item">
-              <IconFluentSparkle20Regular class="text-purple-500" />
+              <IconFluentSparkle20Regular class="color-[var(--color-select-bg)]" />
               <div class="text-sm mb-1 font-medium">{{ $t('new_words') }}</div>
               <div class="text-xl font-bold">{{ statStore.newWordNumber }}</div>
             </div>
 
             <div class="item">
-              <IconFluentBook20Regular class="text-purple-500" />
+              <IconFluentBook20Regular class="color-[var(--color-select-bg)]" />
               <div class="text-sm mb-1 font-medium">{{ $t('review') }}</div>
               <div class="text-xl font-bold">
                 {{ statStore.reviewWordNumber }}
@@ -158,7 +154,7 @@ const encouragementText = $computed(() => {
           <div class="summary-main w-full gap-3 flex">
             <div class="space-y-6 flex-1">
               <!-- Weekly Progress -->
-              <div class="bg-[--bg-card-secend] rounded-xl p-2">
+              <div class="bg-[var(--bg-card-secend)] rounded-xl p-2">
                 <div class="text-center mb-4">
                   <div class="text-xl font-semibold mb-1">{{ $t('weekly_record') }}</div>
                 </div>
@@ -167,12 +163,16 @@ const encouragementText = $computed(() => {
                     v-for="(item, i) in list"
                     :key="i"
                     class="flex-1 text-center px-2 py-3 rounded-lg"
-                    :class="item ? 'bg-green-500 text-white shadow-lg' : 'bg-white text-gray-700'"
+                    :class="
+                      item
+                        ? 'bg-[var(--color-select-bg)] text-[var(--color-font-active-1)] shadow-sm'
+                        : 'bg-[var(--color-card-bg)] text-[var(--color-sub-text)] border border-[var(--color-line)]'
+                    "
                   >
                     <div class="font-semibold mb-1">{{ i + 1 }}</div>
                     <div
                       class="w-2 h-2 rounded-full mx-auto mb-1"
-                      :class="item ? 'bg-white bg-opacity-30' : 'bg-gray-300'"
+                      :class="item ? 'bg-current opacity-65' : 'bg-[var(--color-line)]'"
                     ></div>
                   </div>
                 </div>
@@ -182,7 +182,7 @@ const encouragementText = $computed(() => {
               <div class="bg-[var(--bg-card-secend)] rounded-xl py-2 px-6">
                 <div class="flex justify-between items-center mb-3">
                   <div class="text-xl font-semibold">{{ $t('study_progress') }}</div>
-                  <div class="text-2xl font-bold text-purple-600">{{ studyProgress }}%</div>
+                  <div class="text-2xl font-bold color-[var(--color-select-bg)]">{{ studyProgress }}%</div>
                 </div>
                 <Progress :percentage="studyProgress" size="large" :show-text="false" />
                 <div class="flex justify-between text-sm font-medium mt-4">
@@ -191,7 +191,6 @@ const encouragementText = $computed(() => {
                 </div>
               </div>
             </div>
-            <ChannelIcons />
           </div>
           <!-- Action Buttons -->
           <div class="summary-actions flex justify-center flex-wrap">
@@ -252,6 +251,6 @@ const encouragementText = $computed(() => {
 
 <style scoped>
 .item {
-  @apply bg-[var(--bg-card-secend)] rounded-xl p-2 text-center border border-gray-100;
+  @apply bg-[var(--bg-card-secend)] rounded-xl p-2 text-center border border-[var(--color-line)];
 }
 </style>

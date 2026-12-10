@@ -7,7 +7,7 @@ import { useBaseStore } from '../stores/base'
 import { useRuntimeStore } from '../stores/runtime'
 import { useSettingStore } from '../stores/setting'
 
-export function parseSentence(sentence: string) {
+export function parseSentence(sentence: string, preserveIndent = false) {
   // 先统一一些常见的“智能引号” -> 直引号，避免匹配问题
   sentence = sentence
     .replace(/[\u2018\u2019\u201A\u201B]/g, "'") // 各种单引号 → '
@@ -15,6 +15,13 @@ export function parseSentence(sentence: string) {
 
   const len = sentence.length
   const tokens = []
+
+  // 代码练习：行首缩进作为一个整体 token 保留，用户需要真的敲出这些空格
+  if (preserveIndent) {
+    const m = sentence.match(/^ +/)
+    if (m) tokens.push({ word: m[0], start: 0, end: m[0].length, type: PracticeArticleWordType.Symbol })
+  }
+
   let i = 0
 
   while (i < len) {
@@ -87,6 +94,7 @@ export function parseSentence(sentence: string) {
 //生成文章段落数据
 export function genArticleSectionData(article: Article): number {
   let text = article.text.trim()
+  const preserveIndent = !!article.preserveIndent
   let sections: Sentence[][] = []
   text
     .split('\n\n')
@@ -99,15 +107,20 @@ export function genArticleSectionData(article: Article): number {
         .split('\n')
         .filter(Boolean)
         .map((item, i, arr) => {
-          item = item.trim()
-          //如果没有空格，导致修改一行一行的数据时，汇总时全没有空格了，库无法正常断句
-          //所以要保证最后一个是空格，但防止用户打N个空格，就去掉再加上一个空格，只需要一个即可
-          //2025/10/1:最后一句不需要空格
-          if (i < arr.length - 1) item += ' '
+          if (preserveIndent) {
+            // 代码练习：保留行首缩进，行末不补空格，打完一行自动进入下一行
+            item = item.replace(/\s+$/, '')
+          } else {
+            item = item.trim()
+            //如果没有空格，导致修改一行一行的数据时，汇总时全没有空格了，库无法正常断句
+            //所以要保证最后一个是空格，但防止用户打N个空格，就去掉再加上一个空格，只需要一个即可
+            //2025/10/1:最后一句不需要空格
+            if (i < arr.length - 1) item += ' '
+          }
           let sentence: Sentence = cloneDeep({
             text: item,
             translate: '',
-            words: parseSentence(item),
+            words: parseSentence(item, preserveIndent),
             audioPosition: [0, 0],
           })
           section.push(sentence)
@@ -343,7 +356,7 @@ export function splitCNArticle2(text: string): string {
 
 export function usePlaySentenceAudio() {
   const playWordAudio = usePlayWordAudio()
-  let timer = 0
+  let timer: ReturnType<typeof setTimeout> | null = null
   let onEndCb = null
 
   function playSentenceAudio(sentence: Sentence, ref?: HTMLAudioElement, onEnd?: () => void) {
@@ -352,7 +365,10 @@ export function usePlaySentenceAudio() {
         onEndCb()
         onEndCb = null
       }
-      clearTimeout(timer)
+      if (timer) {
+        clearTimeout(timer)
+        timer = null
+      }
       onEndCb = () => onEnd?.()
       ref.onerror = onEndCb
       if (ref.played) {

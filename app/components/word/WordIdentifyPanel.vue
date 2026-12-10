@@ -186,7 +186,7 @@ const text = $computed(() => {
           {{ ['A', 'B', 'C', 'D'][index] }}
         </BaseButton>
         <div class="ml-2">
-          <TranslationList :word="value.word" :showFull="completeSelect" />
+          <TranslationList :word="value.word" :showFull="completeSelect" :core-only="!completeSelect" />
           <div class="text-2xl" v-if="completeSelect">
             {{ value.word.word }}
           </div>

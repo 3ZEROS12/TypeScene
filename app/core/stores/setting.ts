@@ -48,6 +48,7 @@ export interface SettingState {
   showPanel: boolean // 收起/展开面板
   sideExpand: boolean // 收起/展开左侧侧边栏
   theme: string
+  startupPage: 'last' | 'words' | 'scenes' | 'articles' | 'welcome' // 默认启动页
   shortcutKeyMap: Record<string, string>
   first: boolean
   firstTime: number
@@ -76,12 +77,23 @@ export interface SettingState {
   _ignoreWatch: boolean //忽略监听，避免重复保存和上传
   ttsVoiceMap: { key: string; voice: string }[] // 浏览器 TTS 声色映射，key 为 OS+浏览器组合（如 mac+chrome）
   showEtymologyAndRelWords: boolean // 显示词源和相关词
+  showWordRoots: boolean // 显示词根词缀拆解（说文解字风格）
+  showCrossBookGroupBar: boolean // 在词卡释义下方显示「核心词族 · 同组词提醒栏」
+  showMaskedRootClues: boolean // 默写/自测阶段显示不剧透拼写的词根线索
+  alwaysShowAllTrans: boolean // 总是展开次要/低频释义
+  streamlinedNewWordFlow: boolean // 精简记忆流（跟写7词即拼后直入默写，跳过冗余整轮听写）
   showWordQuestion: boolean //显示单词选项
   alwaysShowNote: boolean //显示单词选项
+  articleExtension: boolean // 文章练习：在行间以淡色微注标注生僻/进阶词释义
+  sceneWordGloss: boolean // 情景实战：为英文内容词标注浅色首义微注
+  sceneLiteralTrans: boolean // 情景实战：同时展示意译与字面直译双语对照
+  sceneShowFormula: boolean // 情景实战：展示可泛化句式骨架与换词套用
+  sceneAutoSpeak: boolean // 情景实战：进入每轮自动朗读对方台词
+  sceneAllowProfane: boolean // 情景实战：显示「暴躁粗口」档台词（默认开启，可关闭）
 }
 
 export const getDefaultSettingState = (): SettingState => ({
-  soundType: 'us',
+  soundType: 'uk',
 
   wordSound: true,
   wordSoundVolume: 100,
@@ -121,7 +133,8 @@ export const getDefaultSettingState = (): SettingState => ({
   showToolbar: true,
   showPanel: true,
   sideExpand: true,
-  theme: 'auto',
+  theme: 'paper',
+  startupPage: 'last',
   shortcutKeyMap: cloneDeep(DefaultShortcutKeyMap),
   first: true,
   firstTime: Date.now(),
@@ -139,7 +152,7 @@ export const getDefaultSettingState = (): SettingState => ({
   ignoreSymbol: true,
   practiceSentence: false,
   autoPlayFirstSentence: true,
-  fsrsEasyLimit: 0,
+  fsrsEasyLimit: 1,
   fsrsGoodLimit: 3,
   fsrsHardLimit: 6,
 
@@ -160,8 +173,19 @@ export const getDefaultSettingState = (): SettingState => ({
   _ignoreWatch: false,
   ttsVoiceMap: [],
   showEtymologyAndRelWords: false,
+  showWordRoots: true,
+  showCrossBookGroupBar: true,
+  showMaskedRootClues: true,
+  alwaysShowAllTrans: false,
+  streamlinedNewWordFlow: true,
   showWordQuestion: true,
   alwaysShowNote: true,
+  articleExtension: true,
+  sceneWordGloss: true,
+  sceneLiteralTrans: true,
+  sceneShowFormula: true,
+  sceneAutoSpeak: true,
+  sceneAllowProfane: true,
 })
 
 export const useSettingStore = defineStore('setting', {

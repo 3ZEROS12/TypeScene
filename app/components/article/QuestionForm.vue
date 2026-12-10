@@ -22,8 +22,8 @@
         :options="q.options"
         :correct-answer="q.correctAnswer"
         :explanation="q.explanation"
-        :immediate-feedback="props.immediateFeedback"
-        :randomize="props.randomize"
+        :immediate-feedback="Boolean(props.immediateFeedback)"
+        :randomize="Boolean(props.randomize)"
         @answered="onAnswered"
       />
     </form>
@@ -41,14 +41,14 @@ import QuestionItem from './QuestionItem.vue'
 import { Toast } from '@/base'
 
 interface IProps {
-  questions: Array
-  duration: Number
-  immediateFeedback: Boolean
-  randomize: Boolean
+  questions?: any[]
+  duration?: number
+  immediateFeedback?: boolean
+  randomize?: boolean
 }
 
 const props = withDefaults(defineProps<IProps>(), {
-  questions: [],
+  questions: () => [],
   duration: 300,
   immediateFeedback: false,
   randomize: false,

@@ -27,6 +27,7 @@ export interface FormRule {
   max?: number
   len?: number
   type?: string
+  trigger?: string
 }
 
 // 表单规则对象类型

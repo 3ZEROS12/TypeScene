@@ -1,19 +1,20 @@
 @use 'anim' as *;
 @use 'shepherd.css';
 
-:root {
-  --color-reverse-white: white;
-  --color-reverse-black: black;
-  --bg-history: white;
-  --color-item-border: rgb(226, 226, 226);
+:root,
+html.paper {
+  --color-reverse-white: #FCFBF7;
+  --color-reverse-black: #24221F;
+  --bg-history: #FCFBF7;
+  --color-item-border: #DFD9CC;
 
-  --color-tooltip-bg: white;
-  --color-font-2: rgb(46, 46, 46);
-  --color-font-3: rgb(102, 116, 135);
-  --color-font-active-1: white;
-  --color-scrollbar: #c1c1c1;
+  --color-tooltip-bg: #FCFBF7;
+  --color-font-2: #3A3630;
+  --color-font-3: #756F65;
+  --color-font-active-1: #FCFBF7;
+  --color-scrollbar: #C9C2B5;
 
-  --color-sub-gray: #c0bfbf;
+  --color-sub-gray: #B8B1A4;
   --aside-width: 4.5rem;
 
   --article-width: 50vw;
@@ -30,13 +31,13 @@
   --word-panel-margin-left: calc(50vw + var(--aside-width) / 2 + var(--toolbar-width) / 2 + 1rem);
   --anim-time: 0.5s;
 
-  --color-input-color: black;
-  --color-input-bg: white;
-  --color-input-border: #bfbfbf;
-  --color-input-icon: #d3d4d7;
+  --color-input-color: #24221F;
+  --color-input-bg: #FCFBF7;
+  --color-input-border: #CFC8BA;
+  --color-input-icon: #C4BDB0;
 
-  --color-textarea-bg: white;
-  --color-article: black;
+  --color-textarea-bg: #FCFBF7;
+  --color-article: #24221F;
 
 
   --font-family: -apple-system, sans-serif;
@@ -44,85 +45,144 @@
   --en-article-family: Georgia, sans-serif;
   --zh-article-family: 'Songti SC', 'SimSun', 'Noto Serif CJK SC', serif;
 
-  --color-primary: #e6e8eb;
-  --color-primary2: white;
-  --color-second: rgb(247, 247, 247);
-  --color-third: rgb(228, 230, 232);
-  --color-fourth: rgb(218, 220, 222);
-  --color-fifth: rgb(253, 246, 236);
+  --color-primary: #F5F2EB;
+  --color-primary2: #FCFBF7;
+  --color-second: #EFECE4;
+  --color-third: #E7E2D8;
+  --color-fourth: #DCD6C9;
+  --color-fifth: #F3EAD9;
 
-  //--color-card-active: #FED7AA;
-  --color-card-active: rgb(253, 246, 236);
-  --color-sub-text: gray;
-  --color-main-text: rgb(91, 91, 91);
-  --color-select-bg: rgb(12, 140, 233);
+  --color-card-active: #F3EAD9;
+  --color-sub-text: #756F65;
+  --color-main-text: #2A2723;
+  --color-select-bg: #2F6F6D;
 
-  --color-progress-bar: #d1d5df;
+  --color-progress-bar: #D8D1C4;
 
-  --color-label-bg: whitesmoke;
-  --color-link: #2563eb;
+  --color-label-bg: #EDE9DF;
+  --color-link: #2B6275;
 
-  --color-card-bg: white;
+  --color-card-bg: #FCFBF7;
 
-  --bg-card-primary: white;
-  --bg-card-secend: rgb(247, 247, 247);
+  --bg-card-primary: #FCFBF7;
+  --bg-card-secend: #F2EFE7;
 
-  --bg-book: rgb(226 232 240);
+  --bg-book: #ECE7DC;
 
-  --color-line: rgb(226, 226, 226);
+  --color-line: #E3DDD1;
 
-  --color-translate-main: black;
-  --color-translate-second: #818181;
+  --color-translate-main: #2A2723;
+  --color-translate-second: #706A61;
 
   --book-width: 9.6rem;
-  --book-border: rgb(225, 217, 217);
+  --book-border: #DDD6C8;
+}
+
+html.sage {
+  --color-reverse-white: #F6F9F5;
+  --color-reverse-black: #1D2720;
+  --bg-history: #F6F9F5;
+  --color-item-border: #CFDDD1;
+
+  --color-tooltip-bg: #F6F9F5;
+  --color-font-2: #303D33;
+  --color-font-3: #5E7062;
+  --color-font-active-1: #F6F9F5;
+  --color-scrollbar: #B6C7B9;
+
+  --color-sub-gray: #A6B8A9;
+
+  --color-input-color: #1D2720;
+  --color-input-bg: #F6F9F5;
+  --color-input-border: #BCCCBF;
+  --color-input-icon: #B1C2B4;
+
+  --color-textarea-bg: #F6F9F5;
+  --color-article: #1D2720;
+
+  --color-primary: #ECF2EC;
+  --color-primary2: #F6F9F5;
+  --color-second: #E3ECE4;
+  --color-third: #D9E5DB;
+  --color-fourth: #CBD9CD;
+  --color-fifth: #DFECE1;
+
+  --color-card-active: #DFECE1;
+  --color-sub-text: #5E7062;
+  --color-main-text: #212C24;
+  --color-select-bg: #2E6F5E;
+
+  --color-progress-bar: #C8D7CA;
+
+  --color-label-bg: #E1EBE2;
+  --color-link: #276456;
+
+  --color-card-bg: #F6F9F5;
+
+  --bg-card-primary: #F6F9F5;
+  --bg-card-secend: #EAF1EA;
+
+  --bg-book: #E2ECE3;
+
+  --color-line: #D4E0D6;
+
+  --color-translate-main: #212C24;
+  --color-translate-second: #5B6C5F;
+
+  --book-border: #CEDCCF;
 }
 
 html.dark {
-  --color-reverse-white: black;
-  --color-reverse-black: white;
+  --color-reverse-white: #17191C;
+  --color-reverse-black: #D8DCE2;
 
-  --color-primary: #202124;
-  --color-second: #292a2d;
-  --color-third: #35373a;
-  --color-fourth: rgb(70, 70, 70);
-  --color-fifth: rgb(84, 84, 84);
+  --color-primary: #17191C;
+  --color-primary2: #202328;
+  --color-second: #1D2025;
+  --color-third: #262A31;
+  --color-fourth: #313640;
+  --color-fifth: #2C333B;
 
-  --color-card-active: rgb(84, 84, 84);
-  --color-sub-text: #b8b8b8;
-  --color-main-text: rgba(249, 250, 251, 0.8);
-  --color-select-bg: rgb(147, 173, 227);
+  --color-card-active: #2C333B;
+  --color-sub-text: #959CA8;
+  --color-main-text: #D8DCE2;
+  --color-select-bg: #6FA8A5;
 
-  --bg-history: rgb(43, 45, 48);
-  --color-item-border: rgb(41, 41, 41);
+  --bg-history: #202328;
+  --color-item-border: #2C313A;
 
-  --color-tooltip-bg: #35373a;
-  --color-font-2: rgba(255, 255, 255, 0.5);
-  --color-font-3: rgba(255, 255, 255, 0.3);
+  --color-tooltip-bg: #282C34;
+  --color-font-2: #C2C8D1;
+  --color-font-3: #959CA8;
 
-  --color-sub-gray: #383737;
-  --color-scrollbar: rgb(92, 93, 94);
+  --color-sub-gray: #464C58;
+  --color-scrollbar: #434A57;
 
-  --color-input-color: white;
-  --color-input-bg: var(--color-third);
+  --color-input-color: #DCE0E6;
+  --color-input-bg: #252930;
+  --color-input-border: #3B414D;
 
-  --color-textarea-bg: rgb(43, 45, 48);
-  --color-article: white;
+  --color-textarea-bg: #252930;
+  --color-article: #DCE0E6;
 
-  --color-progress-bar: rgb(73, 77, 82) !important;
+  --color-progress-bar: #363C47 !important;
 
-  --color-label-bg: rgb(10, 10, 10);
+  --color-label-bg: #282C34;
+  --color-link: #7CB4CF;
 
-  --color-card-bg: var(--color-second);
-  --color-primary2: var(--color-second);
+  --color-card-bg: #202328;
 
-  --bg-card-primary: rgb(30, 31, 34);
-  --bg-card-secend: rgb(43, 45, 48);
+  --bg-card-primary: #202328;
+  --bg-card-secend: #262A31;
 
-  --bg-book: #35373a;
+  --bg-book: #252930;
 
-  --color-line: rgb(66, 66, 66);
-  --book-border: var(--bg-book);
+  --color-line: #2E333C;
+
+  --color-translate-main: #D4D8DF;
+  --color-translate-second: #959CA8;
+
+  --book-border: #333944;
 }
 
 @media (max-width: 1706px) {
@@ -416,6 +476,8 @@ a {
 .card-white {
   @apply card;
   background: var(--color-card-bg);
+  border: 1px solid var(--color-line);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
 }
 
 .inline-center {
@@ -484,9 +546,62 @@ a {
 
 .target-number {
   @apply text-3xl!;
-  color: rgb(176, 116, 211) !important;
+  color: var(--color-select-bg) !important;
 }
 
 .highlight-word {
   color: var(--color-select-bg);
+}
+
+.ts-setting-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding-bottom: 1.5rem;
+}
+
+.ts-setting-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.ts-setting-group-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-sub-text);
+  letter-spacing: 0.02em;
+  padding-left: 0.2rem;
+}
+
+.ts-setting-card {
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  padding: 0.15rem 1rem;
+}
+
+.ts-setting-card > .setting-item + .setting-item,
+.ts-setting-card-divider {
+  border-top: 1px solid var(--color-line);
+}
+
+.ts-setting-slider {
+  width: 15.5rem;
+  max-width: 100%;
+}
+
+.ts-setting-foldout {
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+
+  > summary {
+    cursor: pointer;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--color-main-text);
+    user-select: none;
+  }
 }

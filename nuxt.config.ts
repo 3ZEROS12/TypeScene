@@ -17,7 +17,7 @@ try {
   latestCommitTime = 'unknown'
 }
 
-const siteOrigin = (process.env.ORIGIN || 'https://typewords.cc').replace(/\/$/, '')
+const siteOrigin = (process.env.ORIGIN || 'http://localhost:5567').replace(/\/$/, '')
 
 function normalizeBaseURL(baseURL: string = '/') {
   if (!baseURL) return '/'
@@ -54,18 +54,29 @@ export default defineNuxtConfig({
     baseURL: appBaseURL,
     // keepalive: true,
     head: {
-      title: 'Type Words — 免费英语单词练习 | Free English Typing Practice', // default fallback title
+      title: 'TypeScene — 纸墨护眼英语学习工具', // default fallback title
       htmlAttrs: {
         lang: 'zh-CN',
       },
-      link: [{ rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' }],
+      meta: [{ name: 'theme-color', content: '#F5F2EB' }],
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: withBaseURL('/favicon.svg', appBaseURL) },
+        { rel: 'icon', type: 'image/x-icon', href: withBaseURL('/favicon.ico', appBaseURL) },
+        { rel: 'manifest', href: withBaseURL('/manifest.webmanifest', appBaseURL) },
+      ],
     },
   },
   // ssr: false,
   routeRules: {
+    '/': { ssr: false },
     '/words': { ssr: false },
     '/articles': { ssr: false },
+    '/scenes': { ssr: false },
     '/setting': { ssr: false },
+    '/help': { ssr: false },
+    '/about': { ssr: false },
+    '/doc': { ssr: false },
+    '/feedback': { ssr: false },
     '/book/nce1': { prerender: true },
     '/book/nce2': { prerender: true },
     '/book/nce3': { prerender: true },
@@ -109,6 +120,7 @@ export default defineNuxtConfig({
       { code: 'tw', language: 'zh-TW', file: 'tw.json', name: '繁體中文' },
     ],
     defaultLocale: 'zh',
+    detectBrowserLanguage: false,
     // langDir:'app/i18n/',
     strategy: 'no_prefix',
   },
@@ -131,8 +143,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiBase: process.env.API_BASE || 'http://localhost/',
-      origin: process.env.ORIGIN || 'https://typewords.cc',
-      host: process.env.HOST || 'typewords.cc',
+      origin: process.env.ORIGIN || 'http://localhost:5567',
+      host: process.env.HOST || 'localhost',
       passwordRsaPublicKey: process.env.VITE_PASSWORD_RSA_PUBLIC_KEY || '',
       latestCommitHash: latestCommitHash + (process.env.NODE_ENV === 'production' ? '' : ' (dev)'),
       latestCommitTime: latestCommitTime,

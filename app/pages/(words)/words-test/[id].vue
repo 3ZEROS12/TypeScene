@@ -35,7 +35,7 @@ const currentWord = $computed(() => question?.candidates[question.correctIndex]?
 
 function openCollectPicker(word: Word, event: MouseEvent) {
   openWordCollectPicker(word, event.currentTarget as HTMLElement, {
-    excludeDictId: dict?.id,
+    excludeDictId: dict?.id != null ? String(dict.id) : undefined,
   })
 }
 
@@ -188,7 +188,7 @@ onUnmounted(closeWordCollectPicker)
             <span class="">
               <span class="italic">{{ ['A', 'B', 'C', 'D'][i] }}</span>
               <span class="mx-2">[{{ [aShortcutKey, bShortcutKey, cShortcutKey, dShortcutKey][i] }}]</span>
-              <TranslationList :word="opt.word" :show-full="false"></TranslationList>
+              <TranslationList :word="opt.word" :show-full="false" :core-only="!submitted"></TranslationList>
             </span>
             <div
               class="flex items-center gap-2"

@@ -27,7 +27,7 @@ const isVolume = computed(() => props.type === 'volume')
 
 <template>
   <SettingItem :title="$t(titleKey)">
-    <div class="flex flex-col gap-3 w-full max-w-full">
+    <div class="flex flex-col gap-3 w-72 max-w-full">
       <div class="flex items-center gap-2 w-full">
         <Slider
           v-model="modelValue"

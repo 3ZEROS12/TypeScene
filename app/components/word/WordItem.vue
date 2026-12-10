@@ -32,6 +32,10 @@ const props = withDefaults(
   }
 )
 
+const emit = defineEmits<{
+  click: [e: MouseEvent]
+}>()
+
 const playWordAudio = usePlayWordAudio()
 
 const { isWordCollect, toggleWordCollect, isWordSimple, toggleWordSimple } = useWordOptions()
@@ -44,7 +48,7 @@ function openCollectPicker(e: MouseEvent) {
 </script>
 
 <template>
-  <div class="common-list-item" :class="{ active, disabled }">
+  <div class="common-list-item" :class="{ active, disabled }" @click="emit('click', $event)">
     <div class="left">
       <slot name="prefix" :item="item"></slot>
       <div class="title-wrapper">

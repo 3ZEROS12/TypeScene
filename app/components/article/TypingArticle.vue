@@ -6,8 +6,9 @@ import QuestionForm from './QuestionForm.vue'
 import Space from './Space.vue'
 import TypingWord from './TypingWord.vue'
 import ClickableEnglishText from '@/components/word/ClickableEnglishText.vue'
-import WordLookupPopover from '@/components/word/WordLookupPopover.vue'
 import { lookupWord } from '@/core/hooks/useWordLookup.ts'
+import { buildArticleGlossMap } from '@/core/utils/articleGlossary.ts'
+import { ensureLocalWordIndex } from '@/core/utils/wordLookup.ts'
 import { useBaseStore } from '@/core/stores/base'
 import { usePracticeStore } from '@/core/stores/practice'
 import { useRuntimeStore } from '@/core/stores/runtime'
@@ -62,6 +63,7 @@ const emit = defineEmits<{
   complete: []
   next: []
   replay: []
+  progress: [val: { currentSentence: number; totalSentences: number; percent: number }]
 }>()
 
 let typeArticleRef = $ref<HTMLInputElement>()
@@ -132,10 +134,45 @@ watch([() => sectionIndex, () => sentenceIndex, () => wordIndex, () => stringInd
   checkCursorPosition(a, b, c)
 })
 
+function emitProgress() {
+  const sections = props.article?.sections ?? []
+  let totalSentences = 0
+  let completedBefore = 0
+  sections.forEach((sec, idx) => {
+    const len = sec?.length ?? 0
+    totalSentences += len
+    if (idx < sectionIndex) {
+      completedBefore += len
+    } else if (idx === sectionIndex) {
+      completedBefore += sentenceIndex
+    }
+  })
+  const currentSentence =
+    totalSentences === 0 ? 0 : isEnd ? totalSentences : Math.min(completedBefore + 1, totalSentences)
+  const percent =
+    totalSentences === 0 ? 0 : isEnd ? 100 : Math.min(100, Math.round((completedBefore / totalSentences) * 100))
+  emit('progress', { currentSentence, totalSentences, percent })
+}
+
+watch(
+  [() => props.article?.id, () => sectionIndex, () => sentenceIndex, () => isEnd],
+  () => {
+    emitProgress()
+  },
+  { immediate: true }
+)
+
 // watch(() => props.article.id, init, {immediate: true})
 
 watch(
   () => settingStore.translate,
+  () => {
+    checkTranslateLocation().then(() => checkCursorPosition())
+  }
+)
+
+watch(
+  () => settingStore.articleExtension,
   () => {
     checkTranslateLocation().then(() => checkCursorPosition())
   }
@@ -240,20 +277,25 @@ function checkTranslateLocation() {
       return
     }
     _nextTick(() => {
-      let articleRect = articleWrapperRef.getBoundingClientRect()
+      if (!articleWrapperRef) {
+        resolve()
+        return
+      }
+      const articleRect = articleWrapperRef.getBoundingClientRect()
       props.article.sections.map((v, i) => {
         v.map((w, j) => {
           let location = i + '-' + j
           let wordClassName = `.word${location}`
           let word = document.querySelector(wordClassName)
-          let wordRect = word.getBoundingClientRect()
           let translateClassName = `.translate${location}`
-          let translate: HTMLDivElement = document.querySelector(translateClassName)
+          let translate: HTMLDivElement | null = document.querySelector(translateClassName)
+          if (!word || !translate) return
+          const wordRect = word.getBoundingClientRect()
 
           translate.style.opacity = '1'
           translate.style.top = wordRect.top - articleRect.top + 24 + 'px'
           // @ts-ignore
-          translate.firstChild.style.width = wordRect.left - articleRect.left + 'px'
+          if (translate.firstChild) translate.firstChild.style.width = wordRect.left - articleRect.left + 'px'
           // console.log(word, wordRect.left - articleRect.left)
           // console.log('word-wordRect', wordRect)
         })
@@ -298,6 +340,8 @@ function handleMobileBeforeInput(event: InputEvent) {
     del()
   }
 }
+
+const isCodeArticle = computed(() => !!(props.article?.monospace || props.article?.preserveIndent))
 
 const normalize = (s: string) => s.toLowerCase().trim()
 const namePatterns = $computed(() => {
@@ -362,6 +406,8 @@ async function nextSentence() {
     if (isNameWord()) next()
     emit('play', { sentence: currentSection[sentenceIndex], handle: false })
   }
+  // 索引与 isEnd 已更新：句间扩展插入会改变行高，需要重新对齐译文位置
+  checkTranslateLocation().then(() => checkCursorPosition())
   lock = false
   focusMobileInput()
 }
@@ -385,7 +431,8 @@ const next = () => {
     })
     if (
       [PracticeArticleWordType.Symbol, PracticeArticleWordType.Number].includes(currentWord.type) &&
-      settingStore.ignoreSymbol
+      settingStore.ignoreSymbol &&
+      !props.article?.preserveIndent
     ) {
       next()
     } else if (isNameWord()) {
@@ -706,6 +753,13 @@ onMounted(() => {
   if (isMob) {
     focusMobileInput()
   }
+  void ensureLocalWordIndex().then(() => {
+    // 词典索引就绪后刷新扩展（此前的扩展可能只有短语、没有词义）
+    extensionVersion++
+    _nextTick(() => {
+      checkTranslateLocation().then(() => checkCursorPosition())
+    })
+  })
 })
 
 onUnmounted(() => {
@@ -744,11 +798,36 @@ function isCurrent(i: number, j: number, w: number) {
 
 let showQuestions = $ref(false)
 
+// 本地词典索引加载完成后自增，触发行间微注重新计算（此时才能拿到完整词典索引）
+let extensionVersion = $ref(0)
+
+const showInlineGloss = $computed(
+  () => !isCodeArticle.value && settingStore.articleExtension && !settingStore.dictation
+)
+
+const articleGlossMap = $computed(() => {
+  void extensionVersion
+  if (!showInlineGloss || !props.article?.sections?.length) return new Map<string, string>()
+  return buildArticleGlossMap(props.article.sections, {
+    simpleWords: store.simpleWords,
+    namePatterns,
+  })
+})
+
+function getWordGloss(i: number, j: number, w: number): string {
+  return articleGlossMap.get(`${i}-${j}-${w}`) ?? ''
+}
+
 const currentPractice = inject('currentPractice', [])
 </script>
 
 <template>
-  <div class="typing-article" ref="typeArticleRef" @click="focusMobileInput">
+  <div
+    class="typing-article"
+    :class="{ 'code-mode': props.article?.monospace || props.article?.preserveIndent }"
+    ref="typeArticleRef"
+    @click="focusMobileInput"
+  >
     <input
       v-if="isMob"
       ref="mobileInputRef"
@@ -792,12 +871,18 @@ const currentPractice = inject('currentPractice', [])
     <div
       id="article-content"
       class="article-content"
-      :class="[settingStore.translate && 'tall', settingStore.dictation && 'dictation']"
+      :class="[
+        settingStore.translate && 'tall',
+        showInlineGloss && 'has-gloss',
+        settingStore.dictation && 'dictation',
+        (props.article?.monospace || props.article?.preserveIndent) && 'code-article',
+      ]"
       ref="articleWrapperRef"
     >
       <article>
         <div class="section" v-for="(section, indexI) in props.article.sections">
-          <span class="sentence" v-for="(sentence, indexJ) in section">
+          <template v-for="(sentence, indexJ) in section" :key="indexJ">
+          <span class="sentence">
             <span
               v-for="(word, indexW) in sentence.words"
               @contextmenu="e => onContextMenu(e, sentence, indexI, indexJ, indexW)"
@@ -831,6 +916,11 @@ const currentPractice = inject('currentPractice', [])
                 ]"
                 @click.stop="onArticleWordClick($event, word.word)"
               >
+                <span
+                  v-if="showInlineGloss && getWordGloss(indexI, indexJ, indexW)"
+                  class="word-gloss"
+                  aria-hidden="true"
+                >{{ getWordGloss(indexI, indexJ, indexW) }}</span>
                 <TypingWord :word="word" :is-typing="true" v-if="isCurrent(indexI, indexJ, indexW) && !isSpace" />
                 <TypingWord :word="word" :is-typing="false" v-else />
                 <span class="border-bottom" v-if="settingStore.dictation"></span>
@@ -847,6 +937,10 @@ const currentPractice = inject('currentPractice', [])
               {{ sentence.translate }}
             </span>
           </span>
+          <div class="line-translate" v-if="isCodeArticle && settingStore.translate && sentence.translate">
+            {{ sentence.translate }}
+          </div>
+          </template>
         </div>
         <div class="text-right italic mt-4" v-if="props.article?.quote?.text">
           <div class="inline-flex items-center gap-1 justify-end flex-wrap">
@@ -921,7 +1015,6 @@ const currentPractice = inject('currentPractice', [])
         <QuestionForm :questions="article?.questions" :duration="300" :immediateFeedback="false" :randomize="true" />
       </div>
     </template>
-    <WordLookupPopover />
   </div>
 </template>
 
@@ -949,6 +1042,47 @@ $article-lh: 2.4;
 
   .article-content {
     position: relative;
+  }
+
+  &.code-mode .article-content .sentence {
+    display: block;
+  }
+
+  &.code-mode .translate .row {
+    display: block;
+    margin-bottom: 0.2rem;
+  }
+
+  .code-article article {
+    font-family: Consolas, 'Courier New', ui-monospace, monospace;
+    font-size: 1.45rem;
+    line-height: 1.9;
+    white-space: pre-wrap;
+    letter-spacing: 0;
+  }
+
+  &.code-mode .translate {
+    display: none;
+  }
+
+  .line-translate {
+    display: block;
+    margin: 0.1rem 0 0.7rem;
+    padding-left: 2rem;
+    font-family: system-ui, sans-serif;
+    font-size: 1.3rem;
+    line-height: 1.7;
+    color: var(--color-translate-second);
+    white-space: normal;
+  }
+
+  .has-gloss article {
+    line-height: 2.35;
+    padding-top: 0.55rem;
+  }
+
+  .tall article {
+    padding-top: 0.55rem;
   }
 
   .dictation {
@@ -1007,6 +1141,35 @@ $article-lh: 2.4;
           position: relative;
           transition: background-color 0.3s;
           cursor: pointer;
+
+          .word-gloss {
+            position: absolute;
+            left: 50%;
+            bottom: calc(100% + 0.04rem);
+            transform: translateX(-50%);
+            font-family: var(--font-family);
+            font-size: 0.72rem;
+            font-weight: 400;
+            line-height: 1.15;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            max-width: 7.5rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: var(--color-sub-text);
+            opacity: 0.58;
+            pointer-events: none;
+            user-select: none;
+            transition: opacity 0.2s ease;
+          }
+
+          &:hover .word-gloss {
+            opacity: 0.92;
+          }
+        }
+
+        &.wrote .word-gloss {
+          opacity: 0.34;
         }
 
         .border-bottom {

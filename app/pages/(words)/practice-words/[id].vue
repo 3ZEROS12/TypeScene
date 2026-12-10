@@ -7,7 +7,8 @@ import { useRuntimeStore } from '@/core/stores/runtime.ts'
 import type { Dict, TaskWords, Word } from '@/core/types/types.ts'
 import { useStartKeyboardEventListener } from '@/core/hooks/event.ts'
 import useTheme from '@/core/hooks/theme.ts'
-import { _getDictDataByUrl, resourceWrap, shuffle, throttle } from '@/core/utils'
+import { _getDictDataByUrl, shuffle, throttle } from '@/core/utils'
+import { fetchDictListJson } from '@/core/utils/dictList'
 import { useRoute, useRouter } from 'vue-router'
 import Footer from '@/components/word/Footer.vue'
 import Panel from '@/components/Panel.vue'
@@ -255,8 +256,7 @@ async function loadDict() {
   if (dictId) {
     //先在自己的词典列表里面找，如果没有再在资源列表里面找
     dict = store.word.bookList.find(v => v.id === dictId)
-    let r = await fetch(resourceWrap(DICT_LIST.WORD.ALL))
-    let dict_list = await r.json()
+    let dict_list = await fetchDictListJson(DICT_LIST.WORD.ALL)
     if (!dict) dict = dict_list.flat().find(v => v.id === dictId) as Dict
     if (dict && dict.id) {
       //如果是不是自定义词典，就请求数据
@@ -363,19 +363,6 @@ async function complete() {
       }
 
       await wordPersistence.clear()
-
-      let trackData = {
-        funSpend: Date.now() - start,
-        name: store.sdict.name,
-        spend: Number(statStore.spend / 1000 / 60).toFixed(1),
-        index: store.sdict.lastLearnIndex,
-        per: store.sdict.perDayStudyNumber,
-        custom: store.sdict.custom,
-        complete: store.sdict.complete,
-        str: '',
-      }
-      trackData.str = `name:${trackData.name},per:${trackData.per},spend:${trackData.spend},index:${trackData.index},funSpend:${trackData.funSpend}`
-      window.umami?.track('endStudyWord', trackData)
     } catch (error) {
       console.error('[practice] 本地结算失败', error)
       Toast.error('结算失败，请重试')
@@ -474,7 +461,6 @@ async function continueStudy() {
 
 async function jumpToGroup(group: number) {
   const previousWord = word
-  window?.umami?.track('jumpToGroup')
   wordPersistence.clear()
   console.log('没学完，强行跳过', group)
   await initData(session.createTaskFromGroup(group))
@@ -482,7 +468,6 @@ async function jumpToGroup(group: number) {
 }
 
 function randomWrite() {
-  window?.umami?.track('randomWrite')
   console.log('随机默写')
   session.randomWrite()
 }
@@ -559,7 +544,7 @@ useEvents([
           @back="isQuickMarkWordList = false"
         />
 
-        <div class="mb-50 w-full" v-else>
+        <div class="mb-16 w-full" v-else>
           <PrevAndNextWord
             :data="data"
             :isWordMasked="effective.isWordMasked"

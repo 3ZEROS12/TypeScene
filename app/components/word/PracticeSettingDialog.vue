@@ -12,7 +12,7 @@ const Dialog = defineAsyncComponent(() => import('@/base/dialog/Dialog.vue'))
 const settings = useSettingStore()
 const runtimeStore = useRuntimeStore()
 
-const model = defineModel()
+const model = defineModel<boolean>({ default: false })
 
 const props = defineProps<{
   showLeftOption: boolean

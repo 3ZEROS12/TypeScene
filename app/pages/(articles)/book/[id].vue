@@ -15,15 +15,14 @@ import {
   ensureCustomDictCopy,
   findOfficialSourceDict,
   msToHourMinute,
-  resourceWrap,
   total,
   useNav,
 } from '@/core/utils'
+import { useDictListJson } from '@/core/utils/dictList'
 import { getDefaultArticle, getDefaultDict } from '@/core/types/func.ts'
 import ArticleAudio from '@/components/article/ArticleAudio.vue'
 import { MessageBox } from '@/core/utils/MessageBox.tsx'
 import { useSettingStore } from '@/core/stores/setting.ts'
-import { useFetch } from '@vueuse/core'
 import { DICT_LIST } from '@/core/config/env.ts'
 import { useGetDict } from '@/core/hooks/dict.ts'
 import { DictType, PracticeArticleWordType } from '@/core/types/enum.ts'
@@ -88,13 +87,6 @@ async function startPractice() {
   }
   await store.changeBook(sbook)
   studyLoading = false
-
-  window.umami?.track('startStudyArticle', {
-    name: sbook.name,
-    custom: sbook.custom,
-    complete: sbook.complete,
-    s: `name:${sbook.name},index:${sbook.lastLearnIndex},title:${sbook.articles[sbook.lastLearnIndex].title}`,
-  })
   nav('/practice-articles/' + sbook.id)
 }
 
@@ -154,7 +146,7 @@ function handleSubmit() {
   isAdd = false
 }
 
-const { data: book_list } = useFetch(resourceWrap(DICT_LIST.ARTICLE.ALL)).json()
+const { data: book_list } = useDictListJson(DICT_LIST.ARTICLE.ALL)
 
 function reset() {
   MessageBox.confirm(

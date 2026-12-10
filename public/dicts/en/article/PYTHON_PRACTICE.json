@@ -1,0 +1,242 @@
+[
+  {
+    "id": 42001,
+    "title": "CSV Totals by Category",
+    "titleTranslate": "csv 行(category, amount) → 按类别求和 → dict",
+    "text": "import csv\ndef totals_by_category(lines):\n    totals = {}\n    for row in csv.DictReader(lines):\n        category = row[\"category\"]\n        amount = float(row[\"amount\"])\n        totals[category] = totals.get(category, 0) + amount\n    return totals",
+    "textTranslate": "导入标准库 csv；DictReader 能直接从任何按行迭代的对象读表，不必先有真实文件。\n定义函数：参数 lines 是含表头的 CSV 行序列，返回类别到金额的字典。\n结果字典先置空，遇到新类别时再建键。\n逐行送入 DictReader；它把表头当键，每行变成一个字典。\n取出类别字段，字符串直接作键，不需要转换。\nCSV 里的金额是文本，转 float 才能相加，否则会变成字符串拼接。\n用 get 给首次出现的类别兜底 0，再累加，避免 KeyError。\n返回汇总字典，调用方拿到的是普通 dict。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：换上你的字段名，同一段代码就能汇总任意分类的数值列。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 42002,
+    "title": "Group Records by Key",
+    "titleTranslate": "(region, sku, qty) → 按区域分组并小计 → dict",
+    "text": "from collections import defaultdict\ndef group_by_region(records):\n    groups = defaultdict(list)\n    for region, sku, qty in records:\n        groups[region].append({\"sku\": sku, \"qty\": qty})\n    result = {}\n    for region, items in groups.items():\n        result[region] = {\n            \"items\": items,\n            \"qty\": sum(item[\"qty\"] for item in items),\n        }\n    return result",
+    "textTranslate": "导入 defaultdict，键不存在时自动创建默认值，省掉 if 判断。\n函数接收 (region, sku, qty) 三元组序列，返回按区域分组并带小计的字典。\n默认值是空列表，第一次访问某个区域时会自动建列表。\n按位置解包三元组，比下标访问可读。\n把商品和数量组成字典追加到该区域，保留明细。\n结果字典单独放，避免边分组边改写结构。\n遍历每个区域和对应的明细列表。\n每个区域存一个字典，包含明细列表和小计。\nitems 保存该区域的全部记录，调用方还能继续用。\nqty 只对明细里的数量求和，得到该区域合计。\n结束内层字典，注意逗号与缩进对齐。\n返回区域到 {items, qty} 的映射。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：换掉元组里的字段和分组键，就能按任意维度归集记录。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 42003,
+    "title": "Top N Word Frequency",
+    "titleTranslate": "lines: list[str] → 分词计数 → 前 N 列表",
+    "text": "from collections import Counter\ndef top_words(lines, limit):\n    words = []\n    for line in lines:\n        words.extend(line.lower().split())\n    if not words:\n        return []\n    counts = Counter(words)\n    return counts.most_common(limit)",
+    "textTranslate": "导入 Counter，它是专为计数设计的字典子类。\n函数接收多行文本和 N，返回出现次数最高的前 N 项。\n先准备一个空列表装所有词。\n逐行处理，行数多也不会一次拼出巨大字符串。\nlower 统一大小写，split 按空白切词，extend 把词逐个并入。\n空输入直接返回空列表，避免后面做无意义的统计。\n返回空结果，和正常路径的类型保持一致。\nCounter 一次遍历完成计数，哈希查找，复杂度线性。\nmost_common 返回按次数降序的 (词, 次数) 列表，limit 控制条数。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：把输入换成任意文本行，就能统计词频并取前 N 名。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 42004,
+    "title": "Dedupe While Keeping Order",
+    "titleTranslate": "raw: list[str] 邮箱 → 归一化去重 → list[str]",
+    "text": "def dedupe_emails(raw):\n    seen = set()\n    ordered = []\n    for email in raw:\n        key = email.strip().lower()\n        if key in seen:\n            continue\n        seen.add(key)\n        ordered.append(key)\n    return ordered",
+    "textTranslate": "函数接收原始字符串列表，返回去重后的列表。\n集合记录见过的键，in 判断平均 O(1)，比扫描列表快。\n结果用列表保存，因为集合不保留插入顺序。\n按原始顺序遍历，输出顺序由这里决定。\n归一化：去首尾空格并转小写，大小写不同的同一地址视为重复。\n判断是否见过；判断的是归一化后的 key，不是原始串。\n已出现就跳过本轮，既不记集合也不进结果。\n新键登记到集合，供后续重复判断。\n存入归一化值；若想保留原始写法可改 append(email)。\n返回保持首次出现顺序的去重结果。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：把归一化规则换成正则或字段组合，就能按业务键去重且保持顺序。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 42005,
+    "title": "JSON Records to CSV",
+    "titleTranslate": "dict 列表 + 字段名 → DictWriter → CSV 文本",
+    "text": "import csv\nimport io\ndef records_to_csv(records, fields):\n    buffer = io.StringIO()\n    writer = csv.DictWriter(buffer, fieldnames=fields)\n    writer.writeheader()\n    for record in records:\n        writer.writerow(record)\n    return buffer.getvalue()",
+    "textTranslate": "导入 csv，写表用标准库，避免手工拼逗号导致错列。\n导入 io，StringIO 把内存当文件，函数不必依赖磁盘。\n函数接收字典列表和字段顺序，返回 CSV 文本。\n内存缓冲区，写完用 getvalue 取文本。\n绑定缓冲与列名，之后按字段名取值写出。\n先写表头；漏掉这行数据就没有列名。\n逐条写入，记录再多也只占一行的内存。\nwriterow 按 fields 顺序取值，缺键默认写空串 restval。\n返回完整文本；每行以换行符结尾。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：把字段表和字典键对齐，任意结构化数据都能导出为 CSV。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 42006,
+    "title": "Parse Log Lines Safely",
+    "titleTranslate": "日志行 list[str] → 正则取级别/消息 → list",
+    "text": "import re\npattern = re.compile(r\"([0-9-]+) ([0-9:]+) ([A-Z]+) (.+)\")\ndef parse_logs(logs):\n    events = []\n    for line in logs:\n        match = pattern.match(line)\n        if not match:\n            continue\n        _date, _clock, level, message = match.groups()\n        events.append((level, message))\n    return events",
+    "textTranslate": "导入 re，日志解析靠正则，不靠 split 硬切。\n预编译一次复用；四个捕获组依次是日期、时间、级别、消息。\n函数接收日志行列表，返回 (级别, 消息) 列表。\n只收集解析成功的记录。\n逐行处理，单行失败不影响其他行。\nmatch 从行首匹配，失败返回 None，不抛异常。\n用真假值判断 None，语义清楚。\n跳过坏行，这是安全解析的关键：先判断再取值。\n一次解包四个组；下划线前缀表示前两个值这里用不到。\n只保留需要的字段，元组比字典更轻。\n返回合法记录，坏行已被过滤。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：替换 pattern 即可适配新日志格式，坏行会被静默跳过。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 42007,
+    "title": "Loop Over a Date Range",
+    "titleTranslate": "start/end 日期 → 逐天格式化 → list[str]",
+    "text": "from datetime import timedelta\ndef date_labels(start, end):\n    labels = []\n    current = start\n    while current < end:\n        labels.append(current.strftime(\"%Y-%m-%d %a\"))\n        current = current + timedelta(days=1)\n    return labels",
+    "textTranslate": "timedelta 表示时间间隔，加到日期上就能逐天推进，跨月跨年自动进位。\n函数接收起止日期，返回格式化后的日期字符串列表。\n结果列表，循环里逐天追加。\n用独立变量推进，不修改 start，调用方传参不被改写。\n日期可直接比较大小；用 < 不含终点，用 <= 会多一天。\nstrftime 格式化为字符串，%Y-%m-%d 是年月日，%a 是星期缩写。\n日期不能直接加 1，必须加 timedelta；跨月跨年由库自动进位。\n返回全部标签，长度等于区间天数。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：换掉起止日期与格式串，就能生成任意时间粒度的序列。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 42008,
+    "title": "Safe Batch File Rename",
+    "titleTranslate": "文件名 + 前缀 → 生成改名计划 → list[tuple]",
+    "text": "from pathlib import Path\ndef plan_renames(names, prefix):\n    plan = []\n    for name in names:\n        path = Path(name)\n        if path.suffix.lower() != \".jpg\":\n            continue\n        stem = path.stem.lower()\n        target = path.with_name(prefix + stem + path.suffix)\n        plan.append((path.name, target.name))\n    return plan",
+    "textTranslate": "用 pathlib 处理路径，自动处理分隔符，比字符串拼接稳。\n函数接收文件名列表和前缀，返回 (旧名, 新名) 计划，不触碰磁盘。\n计划列表，先算清楚再决定是否执行，这就是演练。\n逐个文件名处理。\n包装成 Path，才有 suffix、stem、with_name 等方法。\nsuffix 含点且保留原大小写，转小写才能和 .jpg 比较。\n跳过非目标文件，不满足条件的名字不进入计划。\nstem 是不含扩展名的主名，转小写统一风格。\nwith_name 只换文件名保留目录；prefix、stem、suffix 组成新名。\n只记录名字对，不调用 rename，天然无破坏性。\n返回计划，调用方审核后可自行执行。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：把筛选条件与前缀换成规则，就能为任意目录生成改名计划。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 42009,
+    "title": "Validate a Dataclass",
+    "titleTranslate": "Order 字段 → __post_init__ 校验 → 对象",
+    "text": "from dataclasses import dataclass\n@dataclass\nclass Order:\n    order_id: int\n    amount: float\n    def __post_init__(self):\n        if self.amount < 0:\n            raise ValueError(\"amount must be positive\")\n    def total_with_tax(self, rate=0.2):\n        return round(self.amount * (1 + rate), 2)",
+    "textTranslate": "dataclass 自动生成 __init__、__repr__ 和相等比较，省样板代码。\n装饰器把类改造成数据类。\n类名大驼峰，一个类只表达一种记录。\n带注解的字段会变成 __init__ 参数。\n金额字段；注解只是提示，运行时不会强制类型检查。\n初始化完成后自动调用，适合做校验或派生字段。\n创建时就拦住非法值，比事后到处判断可靠。\n抛出明确异常，调用方一眼知道原因。\n方法带默认税率，调用时可只传 self。\n返回保留两位的含税金额，不修改原字段。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：替换字段与校验条件，就能给其他记录类型加上构造期校验。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 42010,
+    "title": "Process a File in Batches",
+    "titleTranslate": "文件对象 + 批大小 → 分批读取 → 批次列表",
+    "text": "def read_batches(handle, size):\n    batch = []\n    for line in handle:\n        batch.append(line.strip())\n        if len(batch) == size:\n            yield batch\n            batch = []\n    if batch:\n        yield batch",
+    "textTranslate": "生成器函数：接收文件对象和批大小，逐批产出列表。\n当前批次缓冲，函数内局部变量，每次调用独立。\n逐行读取；文件对象是迭代器，一次只加载一行。\nstrip 去掉行尾换行符，否则数据会带多余字符。\n攒够一批就产出。\nyield 把控制权交回调用方，内存里只留一批。\n产出后清空，避免下一批重复旧数据，这一步最容易漏。\n循环结束可能剩不足一批的尾巴。\n非空才产出，否则会多一个空批次。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：把批大小和每批处理逻辑换成实际需求，即可流式处理大文件。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 42011,
+    "title": "Flatten Nested Data",
+    "titleTranslate": "嵌套 dict/list → 递归展开 → list[tuple]",
+    "text": "def flatten(node, path=()):\n    rows = []\n    for key, value in node.items():\n        if isinstance(value, dict):\n            rows.extend(flatten(value, path + (key,)))\n        else:\n            label = \".\".join(path + (key,))\n            rows.extend((label, item) for item in value)\n    return rows",
+    "textTranslate": "函数接收子树和当前路径，返回 (标签, 值) 行列表；默认空路径供首次调用。\n每层递归都新建结果列表，最后向上合并。\nitems 同时拿键和值，是遍历字典的标准写法。\n值还是字典就继续下钻，说明没到叶子。\n用 path + (key,) 生成新元组，不修改父级路径；extend 合并子结果。\n不是字典就按序列处理，逐个展开。\n用点号把层级拼成扁平标签，如 books.fiction。\n生成器逐个产出 (标签, 值) 并 extend，避免中间列表。\n返回本层收集的全部行。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：把 flatten 用于任意嵌套 JSON，就能得到可直接入库的行。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 42012,
+    "title": "Safe Division Fallback",
+    "titleTranslate": "rows: list[dict] → 汇总 + 安全除法 → float",
+    "text": "def team_share(rows, part, whole):\n    totals = {}\n    for row in rows:\n        team = row.get(\"team\", \"unknown\")\n        score = row.get(\"score\", 0)\n        totals[team] = totals.get(team, 0) + score\n    try:\n        return round(totals[part] / totals[whole], 2)\n    except ZeroDivisionError:\n        return 0.0\n    except KeyError:\n        return 0.0",
+    "textTranslate": "函数接收记录列表、分子键和分母键，返回比值。\n汇总字典，键为队伍，值为总分。\n逐条累加，缺字段的记录也要能安全通过。\nget 在键缺失时返回默认值，不抛 KeyError。\n缺 score 时按 0 计；先取出变量，下一行就不会过长。\n外层 get 处理首次出现的队伍，再累加本行得分。\n把可能出错的除法放进 try，正常路径保持清晰。\n用中括号取值，故意让缺键抛异常，交给下面的分支处理。\n分母为 0 时捕获，这是 Python 除法的明确异常。\n兜底返回 0.0；若下游要区分“无数据”，可返回 None。\n键不存在时捕获，说明数据不完整而不是计算错误。\n同样兜底，保证函数总有返回值。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "复用：把 team/score 换成其他分组与数值字段，就能安全计算任意比值。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  }
+]

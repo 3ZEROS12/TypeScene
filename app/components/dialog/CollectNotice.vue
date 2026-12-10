@@ -7,10 +7,10 @@ import { isMobile } from '@/core/utils'
 let showNotice = $ref(false)
 let show = $ref(false)
 let num = $ref(3)
-let timer = -1
+let timer: ReturnType<typeof setInterval> | null = null
 let mobile = $ref(isMobile())
 
-const model = defineModel({ default: false })
+const model = defineModel<boolean>({ default: false })
 
 function toggleNotice() {
   showNotice = true
@@ -21,7 +21,10 @@ function toggleNotice() {
 }
 
 function close() {
-  clearInterval(timer)
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
   show = false
   model.value = false
   localStorage.setItem('showConflictNotice', '1')

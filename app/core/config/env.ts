@@ -2,12 +2,14 @@ import { offset } from '@floating-ui/dom'
 //这里合并导入，打包会报错
 import { ShortcutKey, WordPracticeMode, WordPracticeStage } from '../types/enum.ts'
 
-export const GITHUB = 'https://github.com/zyronon/TypeWords'
-export const Host = 'typewords.cc'
+export const UPSTREAM_NAME = 'TypeWords'
+export const UPSTREAM_GITHUB = 'https://github.com/zyronon/TypeWords'
+export const GITHUB = 'https://github.com/3ZEROS12/TypeScene'
+export const Host = 'localhost'
 export const Old_Host = '2study.top'
-export const EMAIL = 'zyronon@163.com'
-export const Origin = `https://${Host}`
-export const APP_NAME = 'Type Words'
+export const EMAIL = ''
+export const Origin = ''
+export const APP_NAME = 'TypeScene'
 export const IS_DEV = import.meta.env.MODE === 'development'
 
 const common = {
@@ -53,21 +55,21 @@ export const SoundFileOptions = [
 export const APP_VERSION = {
   key: 'type-words-app-version',
   version: 4,
-}
+} as const
 export const SAVE_DICT_KEY = {
   key: 'typing-word-dict',
   version: 4,
-}
+} as const
 export const SAVE_SETTING_KEY = {
   key: 'typing-word-setting',
   version: 23,
-}
+} as const
 
 //5版本，不再单独保存 app version字段
 export const EXPORT_DATA_KEY = {
   key: 'typing-word-export',
   version: 5,
-}
+} as const
 export const LOCAL_FILE_KEY = 'typing-word-files'
 export const WEBSITE_VERSION_HASH = 'type-words-website-version-hash'
 export const BACKUP_INDEX_KEY = 'type-words-backup-index'
@@ -90,7 +92,6 @@ export const TourConfig = {
 
 export const LIB_JS_URL = {
   SHEPHERD: `${ENV.LIBS_URL}/Shepherd.14.5.1.mjs.js`,
-  SNAPDOM: `${ENV.LIBS_URL}/snapdom.min.js`,
   JSZIP: `${ENV.LIBS_URL}/jszip.min.js`,
   XLSX: `${ENV.LIBS_URL}/xlsx.full.min.js`,
 }
@@ -142,7 +143,7 @@ export const DefaultShortcutKeyMap = {
   [ShortcutKey.PlaySentence9]: 'Ctrl+9',
 }
 
-export const WordPracticeModeStageMap: Record<WordPracticeMode, WordPracticeStage[]> = {
+export const WordPracticeModeStageMap: Record<WordPracticeMode, WordPracticeStage[] | null> = {
   [WordPracticeMode.Free]: [WordPracticeStage.FollowWriteNewWord, WordPracticeStage.Complete],
   [WordPracticeMode.IdentifyOnly]: [
     WordPracticeStage.IdentifyNewWord,
@@ -177,6 +178,7 @@ export const WordPracticeModeStageMap: Record<WordPracticeMode, WordPracticeStag
   ],
   [WordPracticeMode.ShuffleWordsTest]: null,
   [WordPracticeMode.ReviewWordsTest]: null,
+  [WordPracticeMode.Custom]: null,
 }
 export const WordPracticeStageNameMap: Record<WordPracticeStage, string> = {
   [WordPracticeStage.FollowWriteNewWord]: '跟写新词',

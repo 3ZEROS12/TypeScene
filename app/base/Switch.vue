@@ -41,9 +41,9 @@ const onKeydown = (e: KeyboardEvent) => {
   }
 }
 
-const switchWidth = computed(() => props.width ?? 40)
-const switchHeight = computed(() => (switchWidth.value / 2) | 0)
-const ballSize = computed(() => switchHeight.value - 4)
+const switchWidth = computed(() => props.width ?? 48)
+const switchHeight = computed(() => Math.max(20, Math.round(switchWidth.value / 2)))
+const ballSize = computed(() => Math.max(14, switchHeight.value - 6))
 </script>
 
 <template>
@@ -65,7 +65,9 @@ const ballSize = computed(() => switchHeight.value - 4)
       :style="{
         width: ballSize + 'px',
         height: ballSize + 'px',
-        transform: isChecked ? 'translateX(' + (switchWidth - ballSize - 2) + 'px)' : 'translateX(2px)',
+        transform: isChecked
+          ? 'translate(' + (switchWidth - ballSize - 3) + 'px, -50%)'
+          : 'translate(3px, -50%)',
       }"
     ></div>
     <transition name="fade">
@@ -76,59 +78,99 @@ const ballSize = computed(() => switchHeight.value - 4)
 
 <style scoped lang="scss">
 .switch {
-  @apply inline-flex items-center cursor-pointer user-select-none outline-none  position-relative transition-all duration-300;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  position: relative;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  transition:
+    background-color 0.22s ease,
+    border-color 0.22s ease;
 
   .ball {
-    @apply bg-white rounded-full transition-transform duration-300 box-shadow-sm absolute;
+    position: absolute;
+    left: 0;
+    top: 50%;
+    border-radius: 9999px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+    transition: transform 0.22s ease;
   }
 
   .text {
-    @apply absolute text-xs   user-select-none;
-    font-size: 0.75rem;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    line-height: 1;
+    font-weight: 500;
+    pointer-events: none;
+    user-select: none;
+
     &.left {
-      @apply ml-1.5;
+      left: 7px;
     }
+
     &.right {
-      @apply right-1.5;
+      right: 7px;
     }
   }
 
   &.primary {
-    @apply bg-gray-200;
+    background: var(--color-third);
+    border-color: var(--color-line);
 
     .ball {
-      @apply bg-white;
+      background: #fff;
     }
+
     .text {
-      @apply text-black-500;
+      color: var(--color-sub-text);
     }
+
     &.checked {
-      @apply bg-blue-500;
+      background: var(--btn-primary);
+      border-color: var(--btn-primary);
+
       .text {
-        @apply text-white;
+        color: #fff;
       }
     }
   }
 
   &.info {
-    @apply bg-white;
+    background: var(--color-card-bg);
+    border-color: var(--color-line);
 
     .ball {
-      @apply bg-gray-200;
+      background: var(--color-third);
     }
+
     .text {
-      @apply text-gray-500;
+      color: var(--color-sub-text);
     }
+
     &.checked {
-      @apply bg-blue-500;
+      background: var(--btn-primary);
+      border-color: var(--btn-primary);
+
+      .ball {
+        background: #fff;
+      }
+
       .text {
-        @apply text-gray-200;
+        color: #fff;
       }
     }
   }
 
   &.disabled {
-    @apply cursor-not-allowed opacity-60;
+    cursor: not-allowed;
+    opacity: 0.6;
   }
 }
 </style>

@@ -4,6 +4,7 @@ import type { BaseState, SettingState } from '../stores'
 import { useBaseStore, useRuntimeStore, useSettingStore } from '../stores'
 import { Supabase } from '../utils/supabase'
 import { ensureHashGuardBeforeInit, useDataSyncPersistence } from './useDataSyncPersistence'
+import { applyExternalUserSettings } from '../utils/userSettingsOverride'
 import { SyncDataType } from '../types'
 import type { SubscriptionCallbackMutation } from 'pinia'
 import { onUnmounted } from 'vue'
@@ -48,7 +49,6 @@ export function useInit() {
   async function init() {
     if (initializing) return
     initializing = true
-    console.time('init')
 
     //先清理副作用，避免重复监听
     unsub?.()
@@ -65,9 +65,9 @@ export function useInit() {
         [SyncDataType.setting]: settingData,
       })
     }
+    await applyExternalUserSettings(settingStore, data => dataSync.saveLocalAndSync(SyncDataType.setting, data))
     settingStore.load = true
     store.load = true
-    console.timeEnd('init')
     initializing = false // 初始化完成，允许保存数据
 
     //等数据全部准备好，再开启监听，避免循环保存-同步
@@ -83,7 +83,6 @@ export function useInit() {
         if (mutation.type === 'direct' && mutation.events?.key === '_ignoreWatch') {
           return
         }
-        console.log('store.$subscribe', mutation, data, data._ignoreWatch)
         fetching = true
         try {
           await dataSync.saveDictState(data)
@@ -96,7 +95,6 @@ export function useInit() {
     unsub2 = settingStore.$subscribe(
       debounce(async (mutation: SubscriptionCallbackMutation<SettingState>, data: SettingState) => {
         if (fetching2 || !focus || runtimeStore.globalLoading || restoreFetching) return
-        console.log('settingStore.$subscribe', mutation, data, data._ignoreWatch)
         if (data._ignoreWatch) {
           data._ignoreWatch = false
           return
@@ -116,7 +114,6 @@ export function useInit() {
     runtimeStore.isNew = APP_VERSION.version > Number(settingStore.webAppVersion)
     // runtimeStore.isNew = true
     runtimeStore.isError = Supabase.getStatus().status === 'error'
-    window.umami?.track('host', { host: window.location.host })
   }
 
   return init

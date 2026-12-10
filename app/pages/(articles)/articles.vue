@@ -7,8 +7,8 @@ import { useRuntimeStore } from '@/core/stores/runtime.ts'
 import { useSettingStore } from '@/core/stores/setting.ts'
 import { getDefaultDict } from '@/core/types/func.ts'
 import type { DictResource } from '@/core/types/types.ts'
-import { _getDictDataByUrl, msToHourMinute, resourceWrap, total, useNav } from '@/core/utils'
-import { useFetch } from '@vueuse/core'
+import { _getDictDataByUrl, msToHourMinute, total, useNav } from '@/core/utils'
+import { fetchDictListJson, useDictListJson } from '@/core/utils/dictList'
 import dayjs from 'dayjs'
 import isBetween from 'dayjs/plugin/isBetween'
 import isoWeek from 'dayjs/plugin/isoWeek'
@@ -68,7 +68,7 @@ async function init() {
   let studyIndex = store.article.studyIndex
   if (studyIndex >= 1) {
     if (!store.sbook.custom && !store.sbook.articles.length) {
-      let dictList = await fetch(resourceWrap(DICT_LIST.ARTICLE.ALL)).then(r => r.json())
+      let dictList = await fetchDictListJson(DICT_LIST.ARTICLE.ALL)
       let dict = await _getDictDataByUrl(store.sbook, DictType.article)
       let r = dictList.find(v => [v.enName, v.id].includes(store.sbook.id))
       if (r) {
@@ -108,15 +108,8 @@ function startStudy() {
     if (!base.sbook.articles.length) {
       return Toast.warning('没有文章可学习！')
     }
-    window.umami?.track('startStudyArticle', {
-      name: base.sbook.name,
-      custom: base.sbook.custom,
-      complete: base.sbook.complete,
-      s: `name:${base.sbook.name},index:${base.sbook.lastLearnIndex},title:${base.sbook.articles[base.sbook.lastLearnIndex].title}`,
-    })
     nav('/practice-articles/' + store.sbook.id)
   } else {
-    window.umami?.track('no-book')
     Toast.warning('请先选择一本书籍')
   }
 }
@@ -205,7 +198,7 @@ const weekList = $computed(() => {
   return list
 })
 
-const { data: recommendBookList, isFetching } = useFetch(resourceWrap(DICT_LIST.ARTICLE.RECOMMENDED)).json()
+const { data: recommendBookList, isFetching } = useDictListJson(DICT_LIST.ARTICLE.RECOMMENDED)
 </script>
 
 <template>
@@ -229,7 +222,11 @@ const { data: recommendBookList, isFetching } = useFetch(resourceWrap(DICT_LIST.
             <div class="flex gap-4 color-gray">
               <div
                 class="w-6 h-6 md:w-8 md:h-8 rounded-md center text-sm md:text-base"
-                :class="item ? 'bg-[#409eff] color-white' : 'bg-gray-200'"
+                :class="
+                  item
+                    ? 'bg-[var(--color-select-bg)] text-[var(--color-font-active-1)]'
+                    : 'bg-[var(--color-second)] text-[var(--color-sub-text)] border border-[var(--color-line)]'
+                "
                 v-for="(item, i) in weekList"
                 :key="i"
               >
@@ -243,22 +240,22 @@ const { data: recommendBookList, isFetching } = useFetch(resourceWrap(DICT_LIST.
         </div>
         <div class="flex flex-col sm:flex-row gap-3 items-center mt-3 gap-space w-full">
           <div
-            class="w-full sm:flex-1 rounded-xl p-4 box-border relative bg-[var(--bg-history)] border border-gray-200"
+            class="w-full sm:flex-1 rounded-xl p-4 box-border relative bg-[var(--bg-history)] border border-[var(--color-line)]"
           >
-            <div class="text-[#409eff] text-xl font-bold">{{ todayTotalSpend }}</div>
-            <div class="text-gray-500">{{ $t('today_study_time') }}</div>
+            <div class="color-[var(--color-select-bg)] text-xl font-bold">{{ todayTotalSpend }}</div>
+            <div class="color-[var(--color-sub-text)]">{{ $t('today_study_time') }}</div>
           </div>
           <div
-            class="w-full sm:flex-1 rounded-xl p-4 box-border relative bg-[var(--bg-history)] border border-gray-200"
+            class="w-full sm:flex-1 rounded-xl p-4 box-border relative bg-[var(--bg-history)] border border-[var(--color-line)]"
           >
-            <div class="text-[#409eff] text-xl font-bold">{{ totalDay }}</div>
-            <div class="text-gray-500">{{ $t('total_study_days') }}</div>
+            <div class="color-[var(--color-select-bg)] text-xl font-bold">{{ totalDay }}</div>
+            <div class="color-[var(--color-sub-text)]">{{ $t('total_study_days') }}</div>
           </div>
           <div
-            class="w-full sm:flex-1 rounded-xl p-4 box-border relative bg-[var(--bg-history)] border border-gray-200"
+            class="w-full sm:flex-1 rounded-xl p-4 box-border relative bg-[var(--bg-history)] border border-[var(--color-line)]"
           >
-            <div class="text-[#409eff] text-xl font-bold">{{ totalSpend }}</div>
-            <div class="text-gray-500">{{ $t('total_study_time') }}</div>
+            <div class="color-[var(--color-select-bg)] text-xl font-bold">{{ totalSpend }}</div>
+            <div class="color-[var(--color-sub-text)]">{{ $t('total_study_time') }}</div>
           </div>
         </div>
         <div class="flex gap-3 mt-3">
@@ -347,14 +344,15 @@ const { data: recommendBookList, isFetching } = useFetch(resourceWrap(DICT_LIST.
 <style scoped lang="scss">
 .stat {
   @apply rounded-xl p-4 box-border relative flex-1 bg-[var(--bg-history)];
-  border: 1px solid gainsboro;
+  border: 1px solid var(--color-line);
 
   .num {
-    @apply color-[#409eff] text-xl font-bold;
+    @apply text-xl font-bold;
+    color: var(--color-select-bg);
   }
 
   .txt {
-    @apply color-gray-500;
+    color: var(--color-sub-text);
   }
 }
 </style>

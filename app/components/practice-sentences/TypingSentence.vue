@@ -171,7 +171,7 @@ defineExpose({
         :active="active"
         :isPractice="active"
         :play="play"
-        :isHighlightWordsMask="$attrs.isHighlightWordsMask"
+        :isHighlightWordsMask="Boolean($attrs.isHighlightWordsMask)"
         :highlight-words="highlightWords"
         :dictation="settingStore.dictation"
         @complete="e => emit('complete', e)"

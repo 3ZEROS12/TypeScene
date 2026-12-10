@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { createEmptyCard, Rating } from 'ts-fsrs'
+import { createEmptyCard, Rating, type Grade } from 'ts-fsrs'
 import { useBaseStore } from '@/core/stores/base.ts'
 import { usePracticeStore } from '@/core/stores/practice.ts'
 import { useSettingStore } from '@/core/stores/setting.ts'
@@ -276,8 +276,9 @@ export function usePracticeWordSession(options: PracticeWordSessionOptions) {
 
     for (const [word, wrongTimes] of Object.entries(data.wrongTimesMap)) {
       const rating = data.ratingMap[word] ?? getGradeByWrongTimes(wrongTimes)
+      const grade: Grade = rating === Rating.Manual ? Rating.Good : rating
       const card = store.fsrsData[word] ?? createEmptyCard()
-      store.fsrsData[word] = nextCard(card, rating)
+      store.fsrsData[word] = nextCard(card, grade)
     }
   }
 

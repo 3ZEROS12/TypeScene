@@ -85,7 +85,6 @@ export async function checkAndUpgradeSaveDict(val: any) {
       }
       if (!data.version) {
         let currentHash = '词典数据缺少版本号-自动备份'
-        window?.umami?.track('error', currentHash)
         console.warn(currentHash)
         await saveHashSnapshot(currentHash, '')
         return defaultState
@@ -94,7 +93,6 @@ export async function checkAndUpgradeSaveDict(val: any) {
       if (typeof state !== 'object') {
         let currentHash1 = '词典数据格式无效-自动备份'
         console.warn(currentHash1)
-        window?.umami?.track('error', currentHash1)
         await saveHashSnapshot(currentHash1, '')
         return defaultState
       }
@@ -122,7 +120,6 @@ export async function checkAndUpgradeSaveDict(val: any) {
         } catch (upgradeError) {
           let currentHash2 = '词典数据升级失败-自动备份'
           console.error(currentHash2, upgradeError)
-          window?.umami?.track('error', currentHash2 + upgradeError)
           await saveHashSnapshot(currentHash2, '')
           return defaultState
         }
@@ -130,7 +127,6 @@ export async function checkAndUpgradeSaveDict(val: any) {
     } catch (e) {
       let currentHash3 = '词典数据解析异常-自动备份'
       console.error(currentHash3, e)
-      window?.umami?.track('error', currentHash3 + e)
       await saveHashSnapshot(currentHash3, '')
       return defaultState
     }
@@ -234,7 +230,7 @@ export async function checkAndUpgradeSaveSetting(val: any) {
       return defaultState
     } catch (e) {
       let currentHash = '设置数据解析异常-自动备份'
-      window?.umami?.track('error', currentHash + e)
+      console.warn(currentHash, e)
       await saveHashSnapshot(currentHash, '')
       return defaultState
     }
@@ -736,7 +732,7 @@ export async function isNewUser() {
 }
 
 export function jump2Feedback() {
-  window.open('https://v.wjx.cn/vm/ev0W7fv.aspx#', '_blank')
+  window.location.href = withAppBaseURL('/help')
 }
 
 export function isIOS() {

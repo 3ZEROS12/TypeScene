@@ -1,5 +1,5 @@
 <script setup lang="tsx">
-import { inject, onMounted, ref, useSlots } from 'vue'
+import { inject, onMounted, ref, useSlots, type Ref } from 'vue'
 
 const props = defineProps({
   prop: String,
@@ -10,7 +10,7 @@ const value = ref('')
 let error = $ref('')
 
 // 拿到 form 的 model 和注册函数
-const formModel = inject<ref>('formModel')
+const formModel = inject<Ref<Record<string, any>>>('formModel')
 const registerField = inject<Function>('registerField')
 const formRules = inject('formRules', {})
 

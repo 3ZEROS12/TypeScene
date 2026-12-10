@@ -1,0 +1,242 @@
+[
+  {
+    "id": 41001,
+    "title": "SQL: Paid Order Totals",
+    "titleTranslate": "orders(status, total_amount, order_date) → 过滤已付，输出笔数、客户数、总额、客单价",
+    "text": "SELECT\n    COUNT(*) AS order_count,\n    COUNT(DISTINCT customer_id) AS buyer_count,\n    ROUND(SUM(total_amount), 2) AS paid_total,\n    ROUND(AVG(total_amount), 2) AS avg_order\nFROM orders\nWHERE status = 'paid'\n    AND order_date >= DATE '2024-01-01'\n    AND total_amount > 0;",
+    "textTranslate": "SELECT 开始查询，后面列出要输出的统计列，结果只有一行汇总。\nCOUNT(*) 统计已付款订单的笔数；星号表示按行计数，不关心具体列。\nCOUNT(DISTINCT customer_id) 只数不同的客户，customer_id 是订单所属客户编号，避免复购客户被重复计算。\nSUM(total_amount) 把所有订单金额相加，total_amount 是订单表里的金额字段，ROUND 保留两位小数。\nAVG 计算每笔订单的平均金额，也就是客单价；和 SUM 一样属于聚合函数。\nFROM orders 指定订单表，一行代表一笔订单；后续所有过滤和聚合都基于它。\nWHERE status = 'paid' 只保留已付款订单，status 是订单状态字段；WHERE 在聚合之前执行。\nAND order_date >= DATE '2024-01-01' 限定统计区间，order_date 是下单日期；用 DATE 字面量可以避免字符串隐式转换。\nAND total_amount > 0 排除零元和异常负数订单，保证总额和均值有意义；WHERE 里不能写 SUM 这类聚合条件。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "把表名、状态值和日期范围换成你的字段，即可统计任意口径的订单汇总。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 41002,
+    "title": "SQL: Group By And Having",
+    "titleTranslate": "orders(customer_id, total_amount, status) → 按客户汇总已付额，HAVING 筛出大额客户",
+    "text": "SELECT\n    customer_id,\n    COUNT(*) AS order_count,\n    ROUND(SUM(total_amount), 2) AS spend\nFROM orders\nWHERE status = 'paid'\nGROUP BY customer_id\nHAVING SUM(total_amount) >= 5000\nORDER BY spend DESC;",
+    "textTranslate": "SELECT 输出分组键和每组的统计值，结果是一行一个客户。\ncustomer_id 是客户编号，作为分组键；它必须出现在 GROUP BY 里。\nCOUNT(*) 数每个客户名下的已付款订单笔数。\nSUM(total_amount) 把同一客户的订单金额加总，ROUND 保留两位小数，别名 spend 方便后面排序。\nFROM orders 指定订单表，一行一笔订单。\nWHERE status = 'paid' 在分组前过滤，只让已付款订单参与统计，可以减少计算量。\nGROUP BY customer_id 把同一个客户的行折叠成一组，聚合函数随后按组计算。\nHAVING SUM(total_amount) >= 5000 在分组后筛选，条件是聚合结果；把它写进 WHERE 会直接报错。\nORDER BY spend DESC 按消费额从高到低排，PostgreSQL 允许直接使用 SELECT 里的别名。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "把分组键和 HAVING 阈值换成你的维度与条件，即可筛选任意高价值分组。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 41003,
+    "title": "SQL: Revenue By City",
+    "titleTranslate": "orders + customers(city) → 内连接后按城市输出订单数与营收",
+    "text": "SELECT\n    c.city,\n    COUNT(*) AS order_count,\n    ROUND(SUM(o.total_amount), 2) AS revenue\nFROM orders AS o\nINNER JOIN customers AS c\n    ON c.id = o.customer_id\nWHERE o.status = 'paid'\nGROUP BY c.city\nORDER BY revenue DESC;",
+    "textTranslate": "SELECT 输出城市和两个汇总指标，一行代表一个城市。\nc.city 是客户所在城市，来自 customers 表，作为分组维度。\nCOUNT(*) 数连接后的订单行数，也就是该城市的订单笔数。\nSUM(o.total_amount) 汇总该城市订单金额，表别名 o 可以避免多表同名列的歧义。\nFROM orders AS o 以订单表为主表，别名 o 方便后面引用。\nINNER JOIN customers AS c 内连接客户表，只保留能匹配到客户的订单。\nON c.id = o.customer_id 是连接条件：customers.id 是客户主键，orders.customer_id 是指向它的外键。\nWHERE o.status = 'paid' 只统计已付款订单；内连接里过滤放在 ON 或 WHERE 结果相同，放 WHERE 意图更清楚。\nGROUP BY c.city 按城市折叠行，SUM 和 COUNT 都在每个城市内部计算。\nORDER BY revenue DESC 按营收降序；订单到客户是多对一，不会翻倍，但若再连接订单明细，SUM 就会重复累加。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "把连接键和分组维度换成你的表字段，即可复用这套两表汇总结构。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 41004,
+    "title": "SQL: Users Without Orders",
+    "titleTranslate": "customers LEFT JOIN orders → 输出在 orders 中无匹配的客户",
+    "text": "SELECT\n    c.id,\n    c.name,\n    c.city\nFROM customers AS c\nLEFT JOIN orders AS o\n    ON o.customer_id = c.id\nWHERE o.id IS NULL\nORDER BY c.id;",
+    "textTranslate": "SELECT 输出客户的基本信息，用来定位没有下单的人。\nc.id 是客户主键，唯一标识一行客户记录。\nc.name 是客户姓名字段，直接输出即可。\nc.city 是客户城市字段，可用于分组查看。\nFROM customers AS c 以客户表为左表，确保每个客户都会出现在结果里。\nLEFT JOIN orders AS o 左连接订单表：没有订单的客户也会保留，右表字段自动补 NULL。\nON o.customer_id = c.id 指定关联关系，orders.customer_id 指向客户主键。\nWHERE o.id IS NULL 只留下右表没有匹配的行，也就是从没下过单的客户。\nORDER BY c.id 稳定排序；如果你要的是没付过款的客户，应把 status 条件加到 ON 里而不是 WHERE。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "把左表和子表换成任意一对关联表，即可找出缺失关联的记录。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 41005,
+    "title": "SQL: CTE Two Step Report",
+    "titleTranslate": "orders + order_items → CTE 算行金额，外层输出每客户消费合计",
+    "text": "WITH line_items AS (\n    SELECT\n        o.customer_id,\n        oi.qty,\n        oi.qty * oi.unit_price AS amount\n    FROM orders AS o\n    INNER JOIN order_items AS oi\n        ON oi.order_id = o.id\n    WHERE o.status = 'paid'\n)\nSELECT\n    customer_id,\n    COUNT(*) AS line_count,\n    ROUND(SUM(amount), 2) AS spend\nFROM line_items\nGROUP BY customer_id\nORDER BY spend DESC;",
+    "textTranslate": "WITH line_items AS 定义一个只在本次查询有效的临时结果集，不会写入数据库。\nCTE 内部先做第一步：把订单和订单明细拼成可计算的明细行。\no.customer_id 保留客户编号，外层汇总时要用它分组。\noi.qty 是订单明细里的购买数量，order_items 一行代表一个商品。\noi.qty * oi.unit_price 算出该行金额，unit_price 是下单时的商品单价。\nFROM orders AS o 从订单表开始，别名 o 用于引用订单字段。\nINNER JOIN order_items AS oi 连接明细表，一笔订单可能对应多行明细。\nON oi.order_id = o.id 是连接条件，order_items.order_id 指向订单主键。\nWHERE o.status = 'paid' 只保留已付款订单，先过滤能显著减少后续计算量。\n) 结束 CTE 定义；CTE 后面直接接主查询，中间不能有分号。\n外层查询基于第一步的明细继续汇总，这样每一步都容易读懂和单独调试。\ncustomer_id 来自 CTE，作为第二层的分组键。\nCOUNT(*) 数的是明细行数而不是订单数，因为 CTE 已经把一笔订单展开成多行。\nSUM(amount) 把同一客户的明细金额加总，ROUND 保留两位小数。\nFROM line_items 像读普通表一样读取 CTE，CTE 只在当前语句内可见。\nGROUP BY customer_id 按客户折叠行，所有非聚合列都必须出现在分组里。\nORDER BY spend DESC 按消费额降序，别名可以直接用于排序。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "把明细查询放进 WITH，外层再做聚合，即可套用到任意分层统计。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 41006,
+    "title": "SQL: Top Order Per User",
+    "titleTranslate": "orders(customer_id, order_date) → ROW_NUMBER 取每客户最新一单",
+    "text": "SELECT\n    customer_id,\n    order_id,\n    order_date\nFROM (\n    SELECT\n        id AS order_id,\n        customer_id,\n        order_date,\n        ROW_NUMBER() OVER (\n            PARTITION BY customer_id\n            ORDER BY order_date DESC, id DESC\n        ) AS rn\n    FROM orders\n    WHERE status = 'paid'\n) AS ranked\nWHERE rn = 1\nORDER BY customer_id;",
+    "textTranslate": "最外层只负责挑出每个客户排名第一的那一行。\ncustomer_id 是客户编号，也是窗口函数的分组边界。\norder_id 来自内层的 id 别名，表示被选中的订单。\norder_date 是下单日期，用来判断哪一单最新。\nFROM ( 开始子查询：必须先算出排名，才能在外层按排名过滤。\n子查询内部选择订单原始字段，并额外生成排名列。\nid AS order_id 给订单主键起别名，外层读起来更明确。\ncustomer_id 保留客户编号，供 PARTITION BY 使用。\norder_date 保留日期，供窗口排序使用。\nROW_NUMBER() OVER 是窗口函数，给每一行编号但不会折叠行。\nPARTITION BY customer_id 表示每个客户单独编号，编号从 1 重新开始。\nORDER BY order_date DESC, id DESC 让日期最新的排第一；同一天再用 id 兜底，保证结果稳定。\n) AS rn 把编号命名为 rn，窗口表达式必须起别名，外层才能引用。\nFROM orders 数据来自订单表，一行一笔订单。\nWHERE status = 'paid' 只对已付款订单排名，避免取消或作废单抢到第一。\n) AS ranked 子查询必须给别名，这是 PostgreSQL 的语法要求。\nWHERE rn = 1 只保留每组第一行；窗口函数不能直接写在 WHERE 里，所以要多包一层。\nORDER BY customer_id 让输出顺序稳定，结果可复现。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "换掉 PARTITION BY 的键和排序字段，即可取任意分组的第一条记录。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 41007,
+    "title": "SQL: Running Total By Day",
+    "titleTranslate": "orders(order_date, total_amount) → SUM OVER 按日期输出逐行累计金额",
+    "text": "SELECT\n    order_date,\n    id AS order_id,\n    total_amount,\n    SUM(total_amount) OVER (\n        ORDER BY order_date, id\n        ROWS BETWEEN UNBOUNDED PRECEDING\n        AND CURRENT ROW\n    ) AS running_total\nFROM orders\nWHERE status = 'paid'\nORDER BY order_date, id;",
+    "textTranslate": "SELECT 输出订单明细，并额外增加一列累计金额。\norder_date 是下单日期，累计值按日期顺序推进。\nid AS order_id 给订单主键起别名，避免和窗口里的列混淆。\ntotal_amount 是每笔订单金额，作为累计求和的输入。\nSUM(...) OVER 是窗口聚合：保留每行明细，同时在每行上算出累计值。\nOVER 括号内定义窗口，也就是决定从哪一行加到哪一行。\nORDER BY order_date, id 指定累计顺序；同一天有多单时，用 id 保证先后稳定。\nROWS BETWEEN UNBOUNDED PRECEDING 指定窗口从第一行开始并按物理行推进；若只按日期排序，默认 RANGE 会把同日订单当并列一次加完，这里用 ROWS 明确逐行语义。\nAND CURRENT ROW 把窗口收在当前行；括号关闭后给整列起别名 running_total。\nFROM orders 指定订单表，一行一笔订单。\nWHERE status = 'paid' 先过滤已付款订单，窗口只在这些行上计算；WHERE 发生在窗口之前。\nORDER BY order_date, id 让最终输出顺序与累计顺序一致。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "把排序字段换成任意有序列，窗口求和即可得到逐行累计值。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 41008,
+    "title": "SQL: Day Over Day Change",
+    "titleTranslate": "orders(order_date, total_amount) → LAG 取前一日，输出日环比差值",
+    "text": "SELECT\n    order_date,\n    total,\n    prev_total,\n    ROUND(total - prev_total, 2) AS diff\nFROM (\n    SELECT\n        order_date,\n        SUM(total_amount) AS total,\n        LAG(SUM(total_amount)) OVER (\n            ORDER BY order_date\n        ) AS prev_total\n    FROM orders\n    WHERE status = 'paid'\n    GROUP BY order_date\n) AS daily\nORDER BY order_date;",
+    "textTranslate": "外层输出日期、当天金额、前一天金额和两者的差值。\norder_date 是日期，按天聚合后每天一行。\ntotal 是当天已付款金额合计，由内层 SUM 算出。\nprev_total 是前一天的合计，由 LAG 取上一行得到。\nROUND(total - prev_total, 2) 当日减前一日就是环比差值；若要百分比，应除以 NULLIF(prev_total, 0) 防止除零。\nFROM ( 子查询先完成按天汇总并取出上一行，再交给外层计算。\n内层 SELECT 输出日期、当天合计和前一天合计。\norder_date 是分组键，每天只保留一行。\nSUM(total_amount) AS total 先按天求和，得到每天的总金额。\nLAG(SUM(total_amount)) OVER 对聚合结果再开窗，窗口函数在 GROUP BY 之后执行是合法的。\nORDER BY order_date 指定“上一行”按日期顺序查找。\n) AS prev_total 关闭 OVER 并给上一行金额起别名；第一天没有上一行，LAG 返回 NULL，差值也会是 NULL，属于正常现象。\nFROM orders 数据来自订单表。\nWHERE status = 'paid' 只统计已付款订单，避免退款或取消单干扰趋势。\nGROUP BY order_date 把同一天的多笔订单折叠成一行，窗口才有相邻行。\n) AS daily 子查询必须起别名，外层才能引用其中的列。\nORDER BY order_date 让输出按日期排列，结果可复现。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "把 LAG 换成 LEAD 或更换排序字段，即可计算任意相邻行差值。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 41009,
+    "title": "SQL: Keep Latest Row Only",
+    "titleTranslate": "orders(customer_id, order_date) → DISTINCT ON 每客户保留最新一单",
+    "text": "SELECT DISTINCT ON (customer_id)\n    customer_id,\n    id AS order_id,\n    status,\n    order_date,\n    total_amount\nFROM orders\nORDER BY customer_id, order_date DESC, id DESC;",
+    "textTranslate": "DISTINCT ON (customer_id) 是 PostgreSQL 专有语法，每个客户只保留排序后的第一行。\ncustomer_id 是去重键，DISTINCT ON 的表达式必须写在括号里。\nid AS order_id 输出订单主键，唯一标识被选中的订单。\nstatus 是订单状态字段，原样保留。\norder_date 是下单日期，ORDER BY 用它决定谁排第一。\ntotal_amount 是订单金额字段，原样保留。\nFROM orders 数据来自订单表，没有额外过滤。\nORDER BY 必须以去重键开头，再按 order_date DESC、id DESC 排序；顺序写错会报错或留错行。MySQL 8 没有 DISTINCT ON，要用 ROW_NUMBER 子查询实现同样效果。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "把去重键和排序字段换成你的业务键，即可保留每组最新一行。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 41010,
+    "title": "SQL: Pivot Status Counts",
+    "titleTranslate": "orders(customer_id, status) → CASE WHEN 聚合，状态计数转为列",
+    "text": "SELECT\n    customer_id,\n    SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_cnt,\n    SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_cnt,\n    SUM(CASE WHEN status = 'void' THEN 1 ELSE 0 END) AS void_cnt\nFROM orders\nGROUP BY customer_id\nHAVING COUNT(*) >= 3\nORDER BY customer_id;",
+    "textTranslate": "SELECT 输出每个客户一行，把状态从行方向转成列方向。\ncustomer_id 是客户编号，作为分组键。\nCASE WHEN status = 'paid' 命中记 1，否则记 0，再用 SUM 把 1 累加，就是已付款单数。\n同样用条件聚合统计 open（待处理）状态的订单数。\n再统计 void（作废）状态的订单数；三列共用同一批分组行。\nFROM orders 指定订单表，一行一笔订单。\nGROUP BY customer_id 按客户折叠，SUM 和 COUNT 都在每个客户内部计算。\nHAVING COUNT(*) >= 3 只保留订单数至少三笔的客户；HAVING 在分组后过滤，条件里可以用聚合。\nORDER BY customer_id 输出稳定排序；想按已付款单数排序可改成 ORDER BY paid_cnt DESC。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "把状态取值和分组键换成你的分类字段，即可做任意行列转换。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 41011,
+    "title": "SQL: Bucket By Month",
+    "titleTranslate": "orders(order_date, total_amount, status) → DATE_TRUNC 输出每月订单数与营收",
+    "text": "SELECT\n    DATE_TRUNC('month', order_date)::date AS month,\n    COUNT(*) AS order_count,\n    ROUND(SUM(total_amount), 2) AS revenue\nFROM orders\nWHERE status = 'paid'\nGROUP BY DATE_TRUNC('month', order_date)\nORDER BY month;",
+    "textTranslate": "SELECT 输出月份和该月的订单数、营收。\nDATE_TRUNC('month', order_date) 把下单时间截到月初，::date 去掉时分秒；order_date 是下单时间字段。\nCOUNT(*) 统计该月已付款订单笔数。\nSUM(total_amount) 汇总该月金额，ROUND 保留两位小数。\nFROM orders 数据来自订单表。\nWHERE status = 'paid' 只统计已付款订单，过滤必须在分桶之前完成。\nGROUP BY DATE_TRUNC('month', order_date) 按同样的月份表达式分组；这是 PostgreSQL 写法，MySQL 对应 DATE_FORMAT(order_date, '%Y-%m')。\nORDER BY month 按月份升序输出，别名可以直接用于排序。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "把截断粒度换成周、季度或年，即可复用同一日期分桶结构。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  },
+  {
+    "id": 41012,
+    "title": "SQL: Exists And Anti Join",
+    "titleTranslate": "customers + orders + order_items + products → EXISTS 输出买过课程且未买图书的客户",
+    "text": "SELECT\n    c.id,\n    c.name\nFROM customers AS c\nWHERE EXISTS (\n    SELECT 1\n    FROM orders AS o\n    INNER JOIN order_items AS oi ON oi.order_id = o.id\n    INNER JOIN products AS p ON p.id = oi.product_id\n    WHERE o.customer_id = c.id AND p.category = 'course'\n)\nAND NOT EXISTS (\n    SELECT 1\n    FROM orders AS o\n    INNER JOIN order_items AS oi ON oi.order_id = o.id\n    INNER JOIN products AS p ON p.id = oi.product_id\n    WHERE o.customer_id = c.id AND p.category = 'book'\n);",
+    "textTranslate": "SELECT 输出满足两个条件的客户：买过课程、但没买过图书。\nc.id 是客户主键，用于定位和后续关联。\nc.name 是客户姓名字段，直接输出。\nFROM customers AS c 以客户表为主表，对每个客户逐一检查。\nWHERE EXISTS ( 开始第一个条件：必须存在 course 类商品的购买记录。\nSELECT 1 只关心子查询有没有返回行，具体选什么列不重要，写 1 最省事。\nFROM orders AS o 从订单表开始找购买记录。\nINNER JOIN order_items AS oi ON oi.order_id = o.id 连接订单明细，一笔订单可以有多行商品。\nINNER JOIN products AS p ON p.id = oi.product_id 再连商品表；category 是商品类目，course 表示课程，book 表示图书。\nWHERE o.customer_id = c.id AND p.category = 'course' 这是相关子查询，外层的 c.id 传入内层；找到一行 EXISTS 就为真，不会重复计数。\n) 结束第一个 EXISTS；EXISTS 只判断存在性，不会像 JOIN 那样把客户行翻倍。\nAND NOT EXISTS ( 开始第二个条件：不能存在 book 类商品的购买记录。\nSELECT 1 同样只判断存在性，不需要返回业务列。\nFROM orders AS o 再次从订单表查；子查询内部的别名作用域独立，可以复用 o。\nINNER JOIN order_items AS oi ON oi.order_id = o.id 连接明细，确认购买的商品。\nINNER JOIN products AS p ON p.id = oi.product_id 连接商品表，拿到商品类目。\nWHERE o.customer_id = c.id AND p.category = 'book' 只找图书购买记录；NOT EXISTS 在一条都没找到时返回真。\n); 分号结束整条语句；这里用 NOT EXISTS 而不是 NOT IN，可以避免子查询含 NULL 时一行都查不出来的问题。",
+    "audioSrc": "",
+    "lrcPosition": [],
+    "question": {},
+    "nameList": [],
+    "quote": {
+      "text": "Reuse",
+      "translate": "把两个类目条件换成任意互斥条件，即可筛选只满足其一的实体。",
+      "start": 0,
+      "end": 0
+    },
+    "userId": null,
+    "preserveIndent": true,
+    "monospace": true
+  }
+]

@@ -1,29 +1,14 @@
 <script setup lang="ts">
-import { BasePage } from '@/base'
-import About from '@/components/About.vue'
-import { APP_NAME, Origin } from '@/core/config/env.ts'
+import { onBeforeMount } from 'vue'
+import { useRouter } from 'vue-router'
 
-let route = useRoute()
-let title = APP_NAME + ' 反馈'
-useSeoMeta({
-  title: title,
-  description: title,
-  ogTitle: title,
-  ogDescription: title,
-  ogUrl: Origin + route.fullPath,
-  twitterTitle: title,
-  twitterDescription: title,
+const router = useRouter()
+
+onBeforeMount(() => {
+  router.replace('/help')
 })
 </script>
 
 <template>
-  <BasePage>
-    <div class="center">
-      <div class="card-white w-2/3 center-col pb-20">
-        <About />
-      </div>
-    </div>
-  </BasePage>
+  <div class="p-8 text-center text-sm opacity-70">正在跳转到帮助页...</div>
 </template>
-
-<style scoped lang="scss"></style>

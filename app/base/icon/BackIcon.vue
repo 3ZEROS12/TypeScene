@@ -1,20 +1,24 @@
 <script setup lang="ts">
 import BaseIcon from '../BaseIcon.vue'
-import { useAttrs } from 'vue'
 import { useRouter } from 'vue-router'
 
-const attrs = useAttrs()
+const props = defineProps<{
+  onClick?: () => void
+}>()
+
 const router = useRouter()
 
-function onClick() {
-  if (!attrs.onClick) {
+function handleClick() {
+  if (props.onClick) {
+    props.onClick()
+  } else {
     router.back()
   }
 }
 </script>
 
 <template>
-  <BaseIcon :title="$t('back')" @click="onClick">
+  <BaseIcon :title="$t('back')" @click="handleClick">
     <IconFluentChevronLeft28Filled />
   </BaseIcon>
 </template>

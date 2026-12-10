@@ -12,13 +12,57 @@
     "version": 1,
     "type": "word",
     "isDefault": false,
-    "recommended": true,
+    "recommended": false,
     "userId": "00000000-0000-0000-0000-000000000001",
     "createdAt": "2026-05-10 03:10:19.294875",
     "updatedAt": "2026-06-03 15:27:15.113708",
     "cover": null,
     "hidden": false,
     "category": "中国考试",
-    "tags": ["大学英语"]
+    "tags": [
+      "大学英语"
+    ]
+  },
+  {
+    "id": "WPME_Roots",
+    "enName": "Word Power Made Easy Core Roots",
+    "name": "英语说文解字 · 核心词族",
+    "description": "按《英语说文解字》原书章节与同根词簇编排的 276 个核心词：概念先行、词根串记、易混辨析",
+    "category": "国际考试",
+    "tags": [
+      "词根",
+      "说文解字",
+      "雅思"
+    ],
+    "url": "WPME_Roots.json",
+    "length": 276,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "type": "word",
+    "version": 1,
+    "recommended": true,
+    "cover": null,
+    "hidden": false
+  },
+  {
+    "id": "Emotion_Output",
+    "enName": "Real Emotional Expressions",
+    "name": "真实情绪输出 · 吐槽与口语反应",
+    "description": "200 条高频情绪表达、万能口语反应与影视粗口分级：按 8 大情绪场景编排，标清语气等级并附礼貌替换词与真实对话例句",
+    "category": "真实口语",
+    "tags": [
+      "情绪表达",
+      "口语",
+      "吐槽"
+    ],
+    "url": "Emotion_Output.json",
+    "length": 200,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "type": "word",
+    "version": 1,
+    "recommended": true,
+    "cover": null,
+    "hidden": false
   }
 ]

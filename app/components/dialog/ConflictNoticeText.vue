@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import { jump2Feedback } from '@/core/utils'
-import WeChat from '@/components/channel-icons/WeChat.vue'
-
 withDefaults(
   defineProps<{
     type?: 'all' | 'del' | 'keyboard'
@@ -28,9 +25,7 @@ withDefaults(
           <ul class="m-0">
             <li>{{ $t('try_incognito_mode') }}</li>
             <li>
-              {{ $t('incognito_not_working')
-              }}<span class="color-link mx-1 cp" @click="jump2Feedback">{{ $t('click_here') }}</span
-              >{{ $t('feedback_or_wechat') }}<WeChat />
+              确认当前输入法已切换为英文半角状态，并前往「<RouterLink class="color-link mx-0.5" to="/setting?tab=shortcuts">设置 → 快捷键</RouterLink>」排查按键绑定是否与常用键冲突
             </li>
             <li>{{ $t('incognito_working') }}</li>
             <li>{{ $t('disable_plugin_or_exclude') }}</li>

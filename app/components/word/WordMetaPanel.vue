@@ -12,8 +12,10 @@
 import type { Word } from '@/core/types/types.ts'
 import { getDefaultWord } from '@/core/types/func.ts'
 import { useSettingStore } from '@/core/stores/setting.ts'
+import { useBaseStore } from '@/core/stores/base.ts'
 import ClickableEnglishText from '@/components/word/ClickableEnglishText.vue'
 import ClickableWord from '@/components/word/ClickableWord.vue'
+import WordRootCard from '@/components/word/WordRootCard.vue'
 import { Toast, VolumeIcon } from '@/base'
 import { useI18n } from 'vue-i18n'
 import TranslationList from '@/components/word/TranslationList.vue'
@@ -24,6 +26,12 @@ import { SENTENCE_PLAY_SHORTCUT_KEYS, ShortcutKey } from '@/core'
 import { WordPracticeType } from '@/core/types/enum.ts'
 import { computed } from 'vue'
 import { watch } from 'vue'
+import { onMounted, ref } from 'vue'
+import {
+  ensureWordRootsIndex,
+  isWordRootsLoaded,
+  peekWordRoot,
+} from '@/core/utils/wordRoots.ts'
 import { useRouter } from 'vue-router'
 import { getBrowserKey, useTTsPlayAudio } from '@/core/hooks/sound.ts'
 
@@ -44,6 +52,7 @@ const emit = defineEmits<{
 }>()
 
 const settingStore = useSettingStore()
+const baseStore = useBaseStore()
 const router = useRouter()
 const ttsPlayAudio = useTTsPlayAudio()
 let highlightedSentenceIndex = $ref(-1)
@@ -57,12 +66,42 @@ const showTranslation = computed(() => props.effective.revealAll || props.effect
 const showEtymology = computed(
   () =>
     props.effective.revealAll ||
-    (props.effective.practiceType === WordPracticeType.FollowWrite &&
-      !props.effective.isWordMasked &&
-      props.effective.isShowTranslate)
+    (!props.effective.isWordMasked && props.effective.isShowTranslate)
 )
+const showMaskedClueBanner = computed(
+  () =>
+    settingStore.showWordRoots &&
+    !!wordRoot.value?.clue &&
+    !showEtymology.value &&
+    props.effective.isWordMasked
+)
+const rootHintLevel = ref<0 | 1 | 2>(settingStore.showMaskedRootClues ? 1 : 0)
 let activeSentenceIndex = $ref(-1)
 let sentenceRefMap = new Map()
+
+const rootsVersion = ref(0)
+const wordRoot = computed(() => {
+  void rootsVersion.value
+  if (!settingStore.showWordRoots && !settingStore.showCrossBookGroupBar) return null
+  return peekWordRoot(props.word?.word ?? '')
+})
+const isCrossBook = computed(() => baseStore.sdict?.id !== 'WPME_Roots')
+const hasGroupPeers = computed(
+  () => !!wordRoot.value && (wordRoot.value.family.length > 0 || wordRoot.value.themePeers.length > 0)
+)
+const showRootCard = computed(
+  () =>
+    showEtymology.value &&
+    !!wordRoot.value &&
+    (settingStore.showWordRoots || (settingStore.showCrossBookGroupBar && hasGroupPeers.value))
+)
+
+onMounted(() => {
+  if (isWordRootsLoaded()) return
+  void ensureWordRootsIndex().then(ds => {
+    if (ds) rootsVersion.value++
+  })
+})
 function setRef(index, el) {
   if (el) {
     sentenceRefMap.set(index, el)
@@ -120,12 +159,19 @@ function playSentence(index: number, options?: { highlight?: boolean }) {
 }
 
 watch(
-  () => props.word.word,
+  () => [props.word.word, props.effective.practiceType, settingStore.showMaskedRootClues],
   () => {
     highlightedSentenceIndex = -1
     sentenceRefMap = new Map<any, any>()
+    rootHintLevel.value = settingStore.showMaskedRootClues ? 1 : 0
   }
 )
+
+function advanceRootHint() {
+  if (rootHintLevel.value < 2) {
+    rootHintLevel.value = (rootHintLevel.value + 1) as 0 | 1 | 2
+  }
+}
 
 function onCompleteSentence(text: string) {
   //简单比对，句子里面是否有当前单词，没有则为错
@@ -148,10 +194,55 @@ defineExpose({ startPracticeSentence, playSentence })
 
 <template>
   <div class="word-meta">
-    <!-- 翻译区 -->
+    <!-- 翻译区（核心义大字突出 + 次要义默认折叠） -->
     <template v-if="word?.trans?.length">
       <div class="translate flex flex-col items-center gap-2 my-2" v-opacity:noAnim="showTranslation">
-        <TranslationList :word="word" :showFull="!effective.isWordMasked" />
+        <TranslationList :word="word" :showFull="!effective.isWordMasked" collapsible />
+      </div>
+    </template>
+
+    <!-- 合并后的极简平铺「说文解字」区块（与原版排版一致，无二次折叠） -->
+    <WordRootCard
+      v-if="showRootCard && wordRoot"
+      :word-root="wordRoot"
+      :is-cross-book="isCrossBook"
+      :show-breakdown="settingStore.showWordRoots"
+      :show-group="settingStore.showCrossBookGroupBar"
+    />
+
+    <!-- 遮罩回想/默写阶段：《说文解字》不剧透渐变线索（不计错） -->
+    <template v-if="showMaskedClueBanner && wordRoot">
+      <div>
+        <div class="line-white my-2"></div>
+        <div class="flex">
+          <div class="label">线索</div>
+          <div class="wpme-clue-body flex-1 min-w-0">
+            <div class="wpme-clue-header">
+              <span v-if="wordRoot.primaryRoot?.wpme" class="wpme-clue-topic">{{ wordRoot.primaryRoot.wpme }}</span>
+              <button
+                v-if="rootHintLevel === 0"
+                type="button"
+                class="wpme-clue-link"
+                @click.stop="advanceRootHint"
+              >
+                显示概念与结构线索
+              </button>
+              <button
+                v-else-if="rootHintLevel === 1 && wordRoot.primaryRoot"
+                type="button"
+                class="wpme-clue-link"
+                @click.stop="advanceRootHint"
+              >
+                再提示词根
+              </button>
+            </div>
+            <div v-if="rootHintLevel >= 1" class="wpme-clue-text">{{ wordRoot.clue }}</div>
+            <div v-if="rootHintLevel >= 2 && wordRoot.primaryRoot" class="wpme-clue-root">
+              主词根：{{ wordRoot.primaryRoot.forms }} = {{ wordRoot.primaryRoot.meaning }}
+              <span v-if="wordRoot.primaryRoot.origin">（{{ wordRoot.primaryRoot.origin }}）</span>
+            </div>
+          </div>
+        </div>
       </div>
     </template>
 
@@ -303,6 +394,51 @@ defineExpose({ startPracticeSentence, playSentence })
   .sentence-highlight {
     background: color-mix(in srgb, var(--color-link) 10%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-link) 25%, transparent);
+  }
+
+  .wpme-clue-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    line-height: 1.55;
+    font-size: 0.88rem;
+  }
+
+  .wpme-clue-header {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .wpme-clue-topic {
+    font-size: 0.8rem;
+    color: var(--color-font-2);
+    opacity: 0.8;
+  }
+
+  .wpme-clue-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-link);
+    font-size: 0.82rem;
+    text-decoration: underline;
+    cursor: pointer;
+
+    &:hover {
+      opacity: 0.8;
+    }
+  }
+
+  .wpme-clue-text {
+    color: var(--color-main-text);
+  }
+
+  .wpme-clue-root {
+    font-size: 0.8rem;
+    color: var(--color-font-2);
+    opacity: 0.85;
   }
 }
 

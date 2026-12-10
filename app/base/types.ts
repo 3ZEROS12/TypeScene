@@ -1,4 +1,5 @@
 export type ButtonProps = {
+  id?: string
   keyboard?: string
   active?: boolean
   disabled?: boolean

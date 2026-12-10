@@ -16,9 +16,36 @@
     "userId": "00000000-0000-0000-0000-000000000001",
     "createdAt": "2026-05-12 02:04:50.831091",
     "updatedAt": "2026-06-03 15:27:15.113708",
-    "cover": "\/imgs\/covers\/nce-1.png",
+    "cover": "/imgs/covers/nce-1.png",
     "hidden": false,
     "category": "文章学习",
-    "tags": ["新概念英语"]
+    "tags": [
+      "新概念英语"
+    ]
+  },
+  {
+    "id": 3004,
+    "enName": "dailyEnglish",
+    "name": "日常英语场景对话",
+    "description": "20 个生活场景的 A/B 对话：点餐、问路、租房、看病……练真实口语。",
+    "categoryId": 5,
+    "url": "DAILY_ENGLISH.json",
+    "length": 20,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "version": 1,
+    "type": "article",
+    "isDefault": false,
+    "recommended": true,
+    "userId": "00000000-0000-0000-0000-000000000001",
+    "createdAt": "2026-11-30 11:30:00.000000",
+    "updatedAt": "2026-11-30 11:30:00.000000",
+    "cover": null,
+    "hidden": false,
+    "category": "日常英语",
+    "tags": [
+      "日常",
+      "口语"
+    ]
   }
 ]

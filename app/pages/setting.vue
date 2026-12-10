@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useSettingStore } from '@/core/stores/setting'
 import { getShortcutKey, useEventListener } from '@/core/hooks/event'
 import { checkAndUpgradeSaveDict, checkAndUpgradeSaveSetting, cloneDeep, isEmpty, loadJsLib } from '@/core/utils'
@@ -23,19 +23,23 @@ import About from '@/components/About.vue'
 import CommonSetting from '@/components/setting/CommonSetting.vue'
 import FsrsSetting from '@/components/setting/FsrsSetting.vue'
 import ArticleSetting from '@/components/setting/ArticleSetting.vue'
+import SceneSetting from '@/components/setting/SceneSetting.vue'
 import WordSetting from '@/components/setting/WordSetting.vue'
 import SoundSetting from '@/components/setting/SoundSetting.vue'
 import { checkAndUpgradePracticeWordCache, PRACTICE_ARTICLE_CACHE, PRACTICE_WORD_CACHE } from '@/core/utils/cache'
 import { useDataSyncPersistence } from '@/core/composables/useDataSyncPersistence'
+import { restoreSceneStorageSnapshot } from '@/core/utils/scenes.ts'
+import { setTheme } from '@/core/hooks/theme.ts'
 import SettingItem from '@/components/setting/SettingItem.vue'
 import { Supabase } from '@/core/utils/supabase.ts'
 import BackupGateDialog from '@/components/dialog/BackupGateDialog.vue'
-
 import { createClient } from '@supabase/supabase-js'
 import { useRoute } from 'vue-router'
 import type { BackupData, Snapshot } from '@/core'
 
 const Dialog = defineAsyncComponent(() => import('@/base/dialog/Dialog.vue'))
+
+type SettingTabKey = 'general' | 'word' | 'article' | 'scene' | 'fsrs' | 'sound' | 'shortcuts' | 'data' | 'about'
 
 type HistoryBackupIndexItem = {
   hash: string
@@ -47,11 +51,11 @@ type HistoryBackupMeta = HistoryBackupIndexItem & {
   previousHash?: string | null
 }
 
-let route = useRoute()
+const route = useRoute()
 const { t } = useI18n()
-let title = APP_NAME + t('setting_page_title_suffix')
+const title = APP_NAME + t('setting_page_title_suffix')
 useSeoMeta({
-  title: title,
+  title,
   description: title,
   ogTitle: title,
   ogDescription: title,
@@ -60,7 +64,6 @@ useSeoMeta({
   twitterDescription: title,
 })
 
-const tabIndex = $ref(Number(route?.query?.index ?? 0))
 const settingStore = useSettingStore()
 const runtimeStore = useRuntimeStore()
 const store = useBaseStore()
@@ -70,18 +73,80 @@ const config = useRuntimeConfig()
 const gitLastCommitHash = ref(config?.public?.latestCommitHash)
 const gitLastCommitTime = ref(config?.public?.latestCommitTime)
 
+const activeTab = ref<SettingTabKey>('general')
+const legacyToolsOpen = ref(Boolean(Supabase.check() || runtimeStore.isError))
+const aboutLogOpen = ref(false)
+
+function applyRouteQuery(q: typeof route.query) {
+  const tabParam = typeof q.tab === 'string' ? q.tab : ''
+  const subParam = typeof q.sub === 'string' ? q.sub : ''
+  const indexParam = typeof q.index === 'string' ? q.index : ''
+
+  if (tabParam === 'practice') {
+    activeTab.value = subParam === 'article' || subParam === 'fsrs' ? subParam : 'word'
+    return
+  }
+
+  if (
+    tabParam &&
+    ['general', 'word', 'article', 'scene', 'fsrs', 'sound', 'shortcuts', 'data', 'about'].includes(tabParam)
+  ) {
+    activeTab.value = tabParam as SettingTabKey
+    return
+  }
+
+  switch (indexParam) {
+    case '0':
+      activeTab.value = 'general'
+      break
+    case '1':
+      activeTab.value = 'fsrs'
+      break
+    case '2':
+      activeTab.value = 'word'
+      break
+    case '3':
+      activeTab.value = 'article'
+      break
+    case '4':
+      activeTab.value = 'sound'
+      break
+    case '5':
+      activeTab.value = 'data'
+      break
+    case '6':
+      activeTab.value = 'data'
+      legacyToolsOpen.value = true
+      break
+    case '7':
+      activeTab.value = 'shortcuts'
+      break
+    case '8':
+      activeTab.value = 'about'
+      aboutLogOpen.value = true
+      break
+    case '9':
+      activeTab.value = 'about'
+      break
+  }
+}
+
+watch(
+  () => route.query,
+  q => applyRouteQuery(q),
+  { immediate: true }
+)
+
 let editShortcutKey = $ref('')
 
 const disabledDefaultKeyboardEvent = $computed(() => {
-  return editShortcutKey && tabIndex === 7
+  return Boolean(editShortcutKey && activeTab.value === 'shortcuts')
 })
 
-// 监听编辑快捷键状态变化，自动聚焦输入框
 watch(
   () => editShortcutKey,
   newVal => {
     if (newVal) {
-      // 使用nextTick确保DOM已更新
       nextTick(() => {
         focusShortcutInput()
       })
@@ -92,25 +157,15 @@ watch(
 useEventListener('keydown', (e: KeyboardEvent) => {
   if (!disabledDefaultKeyboardEvent) return
 
-  // 确保阻止浏览器默认行为
   e.preventDefault()
   e.stopPropagation()
 
-  let shortcutKey = getShortcutKey(e)
-
-  // console.log('e', e, e.keyCode, e.ctrlKey, e.altKey, e.shiftKey)
-  // console.log('key', shortcutKey)
-
-  // if (shortcutKey[shortcutKey.length-1] === '+') {
-  //   settingStore.shortcutKeyMap[editShortcutKey] = DefaultShortcutKeyMap[editShortcutKey]
-  //   return ElMessage.warning('设备失败！')
-  // }
+  const shortcutKey = getShortcutKey(e)
 
   if (editShortcutKey) {
     if (shortcutKey === 'Delete') {
       settingStore.shortcutKeyMap[editShortcutKey] = ''
     } else {
-      // 忽略单独的修饰键
       if (
         shortcutKey === 'Ctrl+' ||
         shortcutKey === 'Alt+' ||
@@ -134,21 +189,17 @@ useEventListener('keydown', (e: KeyboardEvent) => {
 })
 
 function handleInputBlur() {
-  // 输入框失焦时结束编辑状态
   editShortcutKey = ''
 }
 
 function focusShortcutInput() {
-  // 找到当前正在编辑的快捷键输入框
   const inputElements = document.querySelectorAll('.set-key input')
   if (inputElements && inputElements.length > 0) {
-    // 聚焦第一个找到的输入框
     const inputElement = inputElements[0] as HTMLInputElement
     inputElement.focus()
   }
 }
 
-// 快捷键中文名称映射
 function getShortcutKeyName(key: string): string {
   const shortcutKeyNameMap: Record<string, string> = {
     ShowWord: t('shortcut_show_word'),
@@ -198,6 +249,87 @@ function getShortcutKeyName(key: string): string {
   return shortcutKeyNameMap[key] || key
 }
 
+const SHORTCUT_NAV_KEYS = [
+  'Next',
+  'Previous',
+  'NextStep',
+  'NextChapter',
+  'PreviousChapter',
+  'RepeatChapter',
+  'DictationChapter',
+  'PlayWordPronunciation',
+  'EditArticle',
+]
+
+const SHORTCUT_VIEW_KEYS = [
+  'ShowWord',
+  'ToggleShowTranslate',
+  'ToggleDictation',
+  'ToggleTheme',
+  'ToggleConciseMode',
+  'ToggleToolbar',
+  'TogglePanel',
+  'RandomWrite',
+]
+
+const SHORTCUT_REVIEW_KEYS = [
+  'KnowWord',
+  'UnknownWord',
+  'MasteredWord',
+  'Ignore',
+  'ToggleSimple',
+  'ToggleCollect',
+  'CollectToDict',
+  'ChooseA',
+  'ChooseB',
+  'ChooseC',
+  'ChooseD',
+  'WordTestingNext',
+  'SelfTestingChooseA',
+  'SelfTestingChooseB',
+  'SelfTestingChooseC',
+  'SelfTestingChooseD',
+]
+
+const SHORTCUT_SENTENCE_KEYS = [
+  'PlaySentence1',
+  'PlaySentence2',
+  'PlaySentence3',
+  'PlaySentence4',
+  'PlaySentence5',
+  'PlaySentence6',
+  'PlaySentence7',
+  'PlaySentence8',
+  'PlaySentence9',
+]
+
+function pickShortcutEntries(keys: string[]): [string, string][] {
+  const map = settingStore.shortcutKeyMap ?? {}
+  return keys.filter(k => k in map).map(k => [k, map[k] ?? ''])
+}
+
+const shortcutGroups = computed(() => {
+  const known = new Set([
+    ...SHORTCUT_NAV_KEYS,
+    ...SHORTCUT_VIEW_KEYS,
+    ...SHORTCUT_REVIEW_KEYS,
+    ...SHORTCUT_SENTENCE_KEYS,
+  ])
+  const extraEntries = Object.entries(settingStore.shortcutKeyMap ?? {}).filter(([k]) => !known.has(k))
+  const groups = [
+    { title: '练习导航与章节', entries: pickShortcutEntries(SHORTCUT_NAV_KEYS) },
+    { title: '模式与视图切换', entries: pickShortcutEntries(SHORTCUT_VIEW_KEYS) },
+    { title: '单词自测与标记', entries: pickShortcutEntries(SHORTCUT_REVIEW_KEYS) },
+  ].filter(g => g.entries.length > 0)
+
+  if (extraEntries.length > 0) {
+    groups.push({ title: '其他快捷键', entries: extraEntries as [string, string][] })
+  }
+  return groups
+})
+
+const sentenceShortcutEntries = computed(() => pickShortcutEntries(SHORTCUT_SENTENCE_KEYS))
+
 function resetShortcutKeyMap() {
   editShortcutKey = ''
   settingStore.shortcutKeyMap = cloneDeep(DefaultShortcutKeyMap)
@@ -218,29 +350,25 @@ async function importJson(str: string) {
   let obj: BackupData = {
     version: -1,
     val: {
-      setting: {},
-      dict: {},
+      setting: { val: {}, version: 0 },
+      dict: { val: {}, version: 0 },
       [PRACTICE_WORD_CACHE.key]: null,
       [PRACTICE_ARTICLE_CACHE.key]: null,
-      // @deprecated 大版本5废弃
       [APP_VERSION.key]: null,
     },
   }
   try {
-    debugger
     obj = JSON.parse(str)
-    let data = obj.val
+    const data = obj.val
     data.dict.val = await checkAndUpgradeSaveDict(data.dict)
     data.setting.val = await checkAndUpgradeSaveSetting(data.setting)
     upgradeImportedPracticeWordCache(data)
-    //老版本兼容逻辑
     if (obj.version === 4) {
       if (!isEmpty(data?.[APP_VERSION.key])) {
         data.setting.val.webAppVersion = data?.[APP_VERSION.key]
       }
     }
-    //需在调同步方法前面，同步方法可能报错
-    let hasRemote = Supabase.check()
+    const hasRemote = Supabase.check()
     runtimeStore.globalLoading = true
     const pushOk = await dataSyncPersistence.forcePushLocalDataToRemote(data)
     runtimeStore.globalLoading = false
@@ -252,8 +380,12 @@ async function importJson(str: string) {
     runtimeStore.isNew = APP_VERSION.version > Number(data.setting?.val?.webAppVersion ?? APP_VERSION.version)
     data.setting.val.load = true
     settingStore.setState(data.setting.val)
+    setTheme(data.setting.val.theme)
     data.dict.val.load = true
     store.setState(data.dict.val)
+    if (data?.scenes?.val) {
+      restoreSceneStorageSnapshot(data.scenes.val)
+    }
     showBackupGate = false
   } catch (err) {
     return Toast.error(t('import_failed'))
@@ -264,12 +396,12 @@ async function importJson(str: string) {
 
 async function importData(e) {
   importLoading = true
-  let file = e.target.files[0]
+  const file = e.target.files[0]
   if (!file) return (importLoading = false)
   if (file.name.endsWith('.json')) {
-    let reader = new FileReader()
+    const reader = new FileReader()
     reader.onload = function (v) {
-      let str: any = v.target.result
+      const str: any = v.target.result
       if (str) {
         importJson(str)
       }
@@ -366,19 +498,17 @@ async function restoreHistoryData() {
   restoreLoading = true
   try {
     const { data: val }: Snapshot = await get(restoreTarget.key)
-    debugger
-    let data: BackupData['val'] = {
-      setting: JSON.parse(val.setting),
-      dict: JSON.parse(val.dict),
-      [PRACTICE_WORD_CACHE.key]: JSON.parse(val[PRACTICE_WORD_CACHE.key]),
-      [PRACTICE_ARTICLE_CACHE.key]: JSON.parse(val[PRACTICE_ARTICLE_CACHE.key]),
+    const data: BackupData['val'] = {
+      setting: JSON.parse(String(val.setting)),
+      dict: JSON.parse(String(val.dict)),
+      [PRACTICE_WORD_CACHE.key]: JSON.parse(String(val[PRACTICE_WORD_CACHE.key])),
+      [PRACTICE_ARTICLE_CACHE.key]: JSON.parse(String(val[PRACTICE_ARTICLE_CACHE.key])),
     }
     data.dict.val = await checkAndUpgradeSaveDict(data.dict)
     data.setting.val = await checkAndUpgradeSaveSetting(data.setting)
     upgradeImportedPracticeWordCache(data)
 
-    //需在调同步方法前面，同步方法可能报错
-    let hasRemote = Supabase.check()
+    const hasRemote = Supabase.check()
     runtimeStore.globalLoading = true
     const pushOk = await dataSyncPersistence.forcePushLocalDataToRemote(data)
     runtimeStore.globalLoading = false
@@ -390,6 +520,7 @@ async function restoreHistoryData() {
     runtimeStore.isNew = APP_VERSION.version > Number(data.setting?.val?.webAppVersion ?? APP_VERSION.version)
     data.setting.val.load = true
     settingStore.setState(data.setting.val)
+    setTheme(data.setting.val.theme)
     data.dict.val.load = true
     store.setState(data.dict.val)
     showBackupGate = false
@@ -408,7 +539,7 @@ async function onSbFirstSyncChoice(action: 'push_local' | 'pull_remote') {
   sbSyncChoiceLoading = true
   try {
     if (action === 'push_local') {
-      let localData = await getExportedData()
+      const localData = await getExportedData()
       const ok = await dataSyncPersistence.forcePushLocalDataToRemote(localData.val, tempSbInstance)
       if (!ok) throw new Error(t('push_local_failed'))
       Toast.success(t('push_local_success'))
@@ -454,28 +585,24 @@ let sbForm = $ref({
 })
 let sbStatus = $ref(Supabase.getStatus())
 watch(
-  () => tabIndex,
-  () => {
-    if (tabIndex === 5) sbStatus = Supabase.getStatus()
+  () => activeTab.value,
+  tab => {
+    if (tab === 'data') sbStatus = Supabase.getStatus()
   }
 )
 
-let sbFormRules = {
+const sbFormRules = {
   url: [{ required: true, message: t('supabase_url_required'), trigger: 'blur' }],
   key: [{ required: true, message: t('supabase_key_required'), trigger: 'blur' }],
 }
 
-//能否使用同步数据功能,如果有自定义的文章里面有音频，则不可以
 const canSyncToServe = $computed(() => {
-  //筛选自定义和收藏
-  let bookList = store.article.bookList.filter(v => v.custom || [DictId.articleCollect].includes(v.id))
-  let audioFileIdList = []
+  const bookList = store.article.bookList.filter(v => v.custom || String(v.id) === DictId.articleCollect)
+  const audioFileIdList = []
   bookList.forEach(v => {
-    //筛选 audioFileId 字体有值的
     v.articles
       .filter(s => !s.audioSrc && s.audioFileId)
       .forEach(a => {
-        //所有 id 存起来，下次直接判断字符串是否相等，因为这个watch会频繁调用
         audioFileIdList.push(a.audioFileId)
       })
   })
@@ -488,14 +615,12 @@ async function doSaveSbConfig() {
   configLoading = true
   tempSbInstance = createClient(sbForm?.url, sbForm?.key)
   try {
-    // 检测 typewords_data 表是否存在
     const { data: existingData, error: checkError } = await tempSbInstance.from('typewords_data').select('type')
     if (checkError) {
       Supabase.setStatus('error', checkError?.message ?? t('table_not_exist'))
       sbStatus = Supabase.getStatus()
       Toast.error(t('table_not_exist'))
     } else {
-      // 表已存在，检测是否需要插入默认数据
       const rows = (existingData ?? []) as { type: string }[]
       const existingTypes = rows.map(d => d.type)
       const defaultData = [
@@ -556,7 +681,7 @@ function removeSbConfig() {
 }
 
 function disable360() {
-  let disabled = localStorage.getItem('disable360')
+  const disabled = localStorage.getItem('disable360')
   if (disabled) {
     localStorage.removeItem('disable360')
     Toast.success('已清除')
@@ -570,203 +695,264 @@ function disable360() {
 <template>
   <BasePage>
     <div class="setting text-md card flex flex-col" style="height: calc(100vh - 3rem)">
-      <div class="page-title text-align-center">{{ $t('setting') }}</div>
-      <div class="flex flex-1 overflow-hidden gap-4">
+      <div class="setting-header">
+        <div class="page-title">{{ $t('setting') }}</div>
+      </div>
+
+      <div class="flex flex-1 overflow-hidden gap-5">
         <div class="left">
           <div class="tabs">
-            <div class="tab" :class="tabIndex === 0 && 'active'" @click="tabIndex = 0">
+            <div class="tab-group-label">基础</div>
+            <div class="tab" :class="activeTab === 'general' && 'active'" @click="activeTab = 'general'">
               <IconFluentSettings20Regular />
-              <span>{{ $t('general_settings') }}</span>
+              <span>外观与通用</span>
             </div>
-            <div class="tab" :class="tabIndex === 1 && 'active'" @click="tabIndex = 1">
-              <IconFluentBot20Regular />
-              <span>{{ $t('fsrs_settings') }}</span>
-            </div>
-            <div class="tab" :class="tabIndex === 2 && 'active'" @click="tabIndex = 2">
+
+            <div class="tab-group-label">学习模块</div>
+            <div class="tab" :class="activeTab === 'word' && 'active'" @click="activeTab = 'word'">
               <IconFluentTextUnderlineDouble20Regular />
               <span>{{ $t('word_settings') }}</span>
             </div>
-            <div class="tab" :class="tabIndex === 3 && 'active'" @click="tabIndex = 3">
+            <div class="tab" :class="activeTab === 'article' && 'active'" @click="activeTab = 'article'">
               <IconFluentBookLetter20Regular />
               <span>{{ $t('article_settings') }}</span>
             </div>
-            <div class="tab" :class="tabIndex === 4 && 'active'" @click="tabIndex = 4">
-              <IconClarityVolumeUpLine />
-              <span>{{ $t('sound_settings') }}</span>
+            <div class="tab" :class="activeTab === 'scene' && 'active'" @click="activeTab = 'scene'">
+              <IconFluentChatBubblesQuestion20Regular />
+              <span>情景实战</span>
             </div>
-            <div class="tab" :class="tabIndex === 5 && 'active'" @click="tabIndex = 5">
-              <IconFluentDatabasePerson20Regular />
-              <span>{{ $t('data_management') }}</span>
+            <div class="tab" :class="activeTab === 'fsrs' && 'active'" @click="activeTab = 'fsrs'">
+              <IconFluentBot20Regular />
+              <span>记忆曲线</span>
+            </div>
+            <div class="tab" :class="activeTab === 'sound' && 'active'" @click="activeTab = 'sound'">
+              <IconClarityVolumeUpLine />
+              <span>声音与音效</span>
             </div>
 
-            <div class="tab" :class="tabIndex === 6 && 'active'" @click="tabIndex = 6">
-              <IconFluentCloudSync20Regular />
-              <span>{{ $t('data_sync') }}</span>
-              <div class="red-point" v-if="runtimeStore.isError"></div>
-            </div>
-            <div class="tab" :class="tabIndex === 7 && 'active'" @click="tabIndex = 7">
+            <div class="tab-group-label">系统</div>
+            <div class="tab" :class="activeTab === 'shortcuts' && 'active'" @click="activeTab = 'shortcuts'">
               <IconFluentKeyboardLayoutFloat20Regular />
               <span>{{ $t('shortcut_settings') }}</span>
             </div>
-            <div class="tab" :class="tabIndex === 8 && 'active'" @click="tabIndex = 8">
-              <IconFluentTextBulletListSquare20Regular />
-              <span>{{ $t('update_log') }}</span>
-              <!--              <div class="red-point" v-if="runtimeStore.isNew"></div>-->
+            <div class="tab" :class="activeTab === 'data' && 'active'" @click="activeTab = 'data'">
+              <IconFluentDatabasePerson20Regular />
+              <span>数据与备份</span>
+              <div class="red-point" v-if="runtimeStore.isError"></div>
             </div>
-            <div class="tab" :class="tabIndex === 9 && 'active'" @click="tabIndex = 9">
+            <div class="tab" :class="activeTab === 'about' && 'active'" @click="activeTab = 'about'">
               <IconFluentPerson20Regular />
               <span>{{ $t('about') }}</span>
             </div>
           </div>
         </div>
+
         <div class="col-line"></div>
-        <div class="flex-1 overflow-y-auto overflow-x-hidden pr-4 content">
-          <CommonSetting v-if="tabIndex === 0" />
-          <FsrsSetting v-if="tabIndex === 1" />
-          <WordSetting v-if="tabIndex === 2" />
-          <ArticleSetting v-if="tabIndex === 3" />
-          <SoundSetting v-if="tabIndex === 4" />
 
-          <div v-if="tabIndex === 5">
-            <!--            导出数据-->
-            <SettingItem
-              :title="$t('export_data_title')"
-              :desc="$t('data_saved_locally') + $t('export_data_desc_suffix', { appName: APP_NAME })"
-            >
-              <BaseButton size="large" :loading="exportLoading" @click="exportData()">{{
-                $t('export_data_backup')
-              }}</BaseButton>
-            </SettingItem>
-            <div class="text-gray text-sm">💾 {{ $t('export_zip_hint') }}</div>
-            <div class="line my-3"></div>
+        <div class="flex-1 overflow-y-auto overflow-x-hidden pr-3 content">
+          <CommonSetting v-if="activeTab === 'general'" />
+          <WordSetting v-else-if="activeTab === 'word'" />
+          <ArticleSetting v-else-if="activeTab === 'article'" />
+          <SceneSetting v-else-if="activeTab === 'scene'" />
+          <FsrsSetting v-else-if="activeTab === 'fsrs'" />
+          <SoundSetting v-else-if="activeTab === 'sound'" />
 
-            <!--            导入数据-->
-            <SettingItem :title="$t('import_data_title')">
-              <BaseButton size="large" @click="openGate('import')" :loading="importLoading">{{
-                $t('import_data_restore')
-              }}</BaseButton>
-            </SettingItem>
-            <i18n-t keypath="import_overwrite_warning" tag="span">
-              <strong class="color-red">{{ $t('complete_overflow') }}</strong>
-            </i18n-t>
-
-            <div class="line my-3"></div>
-            <SettingItem :title="$t('other')"> </SettingItem>
-            <div class="flex gap-space">
-              <BaseButton size="large" @click="openHistoryDialog">{{ $t('history_data') }}</BaseButton>
-              <PopConfirm :title="$t('clear_all_data_confirm')" @confirm="clearAllData">
-                <BaseButton size="large">{{ $t('clear_all_data') }}</BaseButton>
-              </PopConfirm>
-              <PopConfirm
-                title="不要乱点，点击后会使导出功能失效，仅适用于： Mac 版本 360 极速浏览器"
-                @confirm="disable360"
-              >
-                <BaseButton size="large" type="info">跳过导出</BaseButton>
-              </PopConfirm>
-            </div>
-          </div>
-
-          <div v-if="tabIndex === 6">
-            <p class="text-red font-bold">过时功能：由于经常同步失败，不再推荐继续使用，请等待官方同步功能</p>
-            <!--          Supabase 设置  -->
-            <SettingItem :title="$t('supabase_config')" :desc="$t('supabase_config_desc')">
-              <div v-if="sbStatus.status !== 'idle'" class="mt-2 text-sm">
-                <span v-if="sbStatus.status === 'success'" class="text-green">{{ $t('sync_status_running') }}</span>
-                <span v-else-if="sbStatus.status === 'error'" class="text-red">
-                  {{ $t('sync_status_failed') }}{{ sbStatus.statusMessage ? `（${sbStatus.statusMessage}）` : '' }}
-                </span>
-                <span v-else-if="sbStatus.status === 'syncing'">{{ $t('sync_status_syncing') }}</span>
-              </div>
-            </SettingItem>
-
-            <div class="mb-6">
-              <div>
-                {{ $t('supabase_website') }}
-                <a href="https://supabase.com/" target="_blank">https://supabase.com/</a>
-              </div>
-              <div>
-                {{ $t('supabase_tutorial') }}
-                <a href="https://www.kdocs.cn/l/cduLx52XXXgw" target="_blank">https://www.kdocs.cn/l/cduLx52XXXgw</a>
-              </div>
-              <div>
-                {{ $t('supabase_intro', { appName: APP_NAME }) }}
-              </div>
+          <!-- 4. 快捷键 -->
+          <div v-else-if="activeTab === 'shortcuts'" class="ts-setting-sections">
+            <div class="shortcut-toolbar">
+              <span class="text-xs text-[var(--color-sub-text)]">
+                点击任意快捷键即可重新录入（按 Delete 清空）
+              </span>
+              <BaseButton size="small" @click="resetShortcutKeyMap">{{ $t('restore_default') }}</BaseButton>
             </div>
 
-            <div class="relative">
-              <Form ref="sbFormRef" :rules="sbFormRules" :model="sbForm">
-                <FormItem label="Url" prop="url">
-                  <BaseInput v-model="sbForm.url" />
-                </FormItem>
-                <FormItem label="Key" prop="key">
-                  <BaseInput v-model="sbForm.key" />
-                </FormItem>
-              </Form>
-              <div class="flex justify-end">
-                <BaseButton size="large" @click="removeSbConfig" :disabled="!canSyncToServe">{{
-                  $t('delete_config')
-                }}</BaseButton>
-                <BaseButton
-                  size="large"
-                  @click="openSupabaseSaveGate"
-                  :loading="configLoading"
-                  :disabled="!canSyncToServe"
-                  >{{ runtimeStore.isError ? $t('retry') : $t('save_config') }}</BaseButton
-                >
-              </div>
-              <div
-                class="absolute top-0 left-0 w-full h-full bg-white opacity-80 cursor-not-allowed z-10 center rounded-md"
-                v-if="!canSyncToServe"
-              >
-                <div class="text-red">{{ $t('custom_audio_sync_disabled') }}</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="body" v-if="tabIndex === 7">
-            <div class="row">
-              <label class="main-title">{{ $t('function') }}</label>
-              <div class="wrapper">{{ $t('shortcut_key') }}</div>
-            </div>
-            <div class="scroll">
-              <div class="row" v-for="item of Object.entries(settingStore.shortcutKeyMap)">
-                <label class="item-title">{{ getShortcutKeyName(item[0]) }}</label>
-                <div class="wrapper" @click="editShortcutKey = item[0]">
-                  <div class="set-key" v-if="editShortcutKey === item[0]">
-                    <input
-                      ref="shortcutInput"
-                      :value="item[1] ? item[1] : $t('no_shortcut_set')"
-                      readonly
-                      type="text"
-                      @blur="handleInputBlur"
-                    />
-                    <span @click.stop="editShortcutKey = ''"
-                      >{{ $t('press_key_to_set') }}，<span class="text-red!">{{
-                        $t('click_here_when_done')
-                      }}</span></span
-                    >
-                  </div>
-                  <div v-else>
-                    <div v-if="item[1]">{{ item[1] }}</div>
-                    <span v-else>{{ $t('no_shortcut_set') }}</span>
+            <section v-for="group in shortcutGroups" :key="group.title" class="ts-setting-group">
+              <div class="ts-setting-group-title">{{ group.title }}</div>
+              <div class="ts-setting-card">
+                <div v-for="[keyName, keyVal] in group.entries" :key="keyName" class="shortcut-row">
+                  <span class="shortcut-label">{{ getShortcutKeyName(keyName) }}</span>
+                  <div class="shortcut-control" @click="editShortcutKey = keyName">
+                    <div class="set-key" v-if="editShortcutKey === keyName">
+                      <input
+                        ref="shortcutInput"
+                        :value="keyVal ? keyVal : $t('no_shortcut_set')"
+                        readonly
+                        type="text"
+                        @blur="handleInputBlur"
+                      />
+                      <span class="shortcut-hint" @click.stop="editShortcutKey = ''">
+                        {{ $t('press_key_to_set') }} ·
+                        <span class="text-red! cursor-pointer">{{ $t('click_here_when_done') }}</span>
+                      </span>
+                    </div>
+                    <kbd v-else-if="keyVal" class="shortcut-kbd">{{ keyVal }}</kbd>
+                    <span v-else class="shortcut-empty">{{ $t('no_shortcut_set') }}</span>
                   </div>
                 </div>
               </div>
-            </div>
-            <div class="row">
-              <label class="item-title"></label>
-              <div class="wrapper">
-                <BaseButton size="large" @click="resetShortcutKeyMap">{{ $t('restore_default') }}</BaseButton>
+            </section>
+
+            <details v-if="sentenceShortcutEntries.length" class="ts-setting-foldout">
+              <summary>例句播报快捷键（Ctrl+1~9，默认折叠）</summary>
+              <div class="mt-2">
+                <div
+                  v-for="([keyName, keyVal], idx) in sentenceShortcutEntries"
+                  :key="keyName"
+                  class="shortcut-row"
+                  :class="{ 'ts-setting-card-divider': idx > 0 }"
+                >
+                  <span class="shortcut-label">{{ getShortcutKeyName(keyName) }}</span>
+                  <div class="shortcut-control" @click="editShortcutKey = keyName">
+                    <div class="set-key" v-if="editShortcutKey === keyName">
+                      <input
+                        ref="shortcutInput"
+                        :value="keyVal ? keyVal : $t('no_shortcut_set')"
+                        readonly
+                        type="text"
+                        @blur="handleInputBlur"
+                      />
+                      <span class="shortcut-hint" @click.stop="editShortcutKey = ''">
+                        {{ $t('press_key_to_set') }} ·
+                        <span class="text-red! cursor-pointer">{{ $t('click_here_when_done') }}</span>
+                      </span>
+                    </div>
+                    <kbd v-else-if="keyVal" class="shortcut-kbd">{{ keyVal }}</kbd>
+                    <span v-else class="shortcut-empty">{{ $t('no_shortcut_set') }}</span>
+                  </div>
+                </div>
               </div>
-            </div>
+            </details>
           </div>
 
-          <!--          日志-->
-          <Log v-if="tabIndex === 8" />
+          <!-- 5. 数据与备份 -->
+          <div v-else-if="activeTab === 'data'" class="ts-setting-sections">
+            <section class="ts-setting-group">
+              <div class="ts-setting-group-title">本地备份与恢复</div>
+              <div class="ts-setting-card">
+                <SettingItem
+                  :title="$t('export_data_title')"
+                  :desc="`${$t('data_saved_locally')}${$t('export_data_desc_suffix', { appName: APP_NAME })}（${$t('export_zip_hint')}）`"
+                >
+                  <BaseButton size="small" :loading="exportLoading" @click="exportData()">
+                    {{ $t('export_data_backup') }}
+                  </BaseButton>
+                </SettingItem>
 
-          <div v-if="tabIndex === 9" class="center flex-col">
+                <SettingItem
+                  :title="$t('import_data_title')"
+                  desc="从导出的 .json 或 .zip 备份恢复全部词书、设置与进度，导入后将覆盖当前本地数据"
+                >
+                  <BaseButton size="small" @click="openGate('import')" :loading="importLoading">
+                    {{ $t('import_data_restore') }}
+                  </BaseButton>
+                </SettingItem>
+
+                <SettingItem
+                  :title="$t('history_data')"
+                  desc="查看系统自动保留的本地快照，可在误操作后快速回滚"
+                >
+                  <BaseButton size="small" type="info" @click="openHistoryDialog">
+                    查看历史快照
+                  </BaseButton>
+                </SettingItem>
+              </div>
+            </section>
+
+            <section class="ts-setting-group">
+              <div class="ts-setting-group-title">重置本地数据</div>
+              <div class="ts-setting-card">
+                <SettingItem
+                  :title="$t('clear_all_data')"
+                  desc="清空当前设备中的词典进度、情景结局解锁、素材本及全部设置（不可撤销，建议先导出备份）"
+                >
+                  <PopConfirm :title="$t('clear_all_data_confirm')" @confirm="clearAllData">
+                    <BaseButton size="small" type="orange">{{ $t('clear_all_data') }}</BaseButton>
+                  </PopConfirm>
+                </SettingItem>
+              </div>
+            </section>
+
+            <details class="ts-setting-foldout" :open="legacyToolsOpen">
+              <summary>旧版与兼容工具（Supabase 同步 / 360 兼容开关）</summary>
+              <div class="legacy-tools-body">
+                <div class="legacy-warning">
+                  提示：Supabase 为上游遗留实验同步通道，较易失败；日常跨设备迁移建议优先使用上方「导出数据 / 导入数据」。
+                </div>
+
+                <SettingItem :title="$t('supabase_config')" :desc="$t('supabase_config_desc')">
+                  <div v-if="sbStatus.status !== 'idle'" class="text-xs">
+                    <span v-if="sbStatus.status === 'success'" class="text-green">{{ $t('sync_status_running') }}</span>
+                    <span v-else-if="sbStatus.status === 'error'" class="text-red">
+                      {{ $t('sync_status_failed') }}{{ sbStatus.statusMessage ? `（${sbStatus.statusMessage}）` : '' }}
+                    </span>
+                    <span v-else-if="sbStatus.status === 'syncing'">{{ $t('sync_status_syncing') }}</span>
+                  </div>
+                </SettingItem>
+
+                <div class="text-xs text-[var(--color-sub-text)] space-y-1 mb-3">
+                  <div>
+                    {{ $t('supabase_website') }}
+                    <a href="https://supabase.com/" target="_blank" rel="noopener noreferrer">https://supabase.com/</a>
+                  </div>
+                  <div>{{ $t('supabase_intro', { appName: APP_NAME }) }}</div>
+                </div>
+
+                <div class="relative">
+                  <Form ref="sbFormRef" :rules="sbFormRules" :model="sbForm">
+                    <FormItem label="Url" prop="url">
+                      <BaseInput v-model="sbForm.url" />
+                    </FormItem>
+                    <FormItem label="Key" prop="key">
+                      <BaseInput v-model="sbForm.key" />
+                    </FormItem>
+                  </Form>
+                  <div class="flex justify-end gap-2">
+                    <BaseButton size="small" @click="removeSbConfig" :disabled="!canSyncToServe">
+                      {{ $t('delete_config') }}
+                    </BaseButton>
+                    <BaseButton
+                      size="small"
+                      @click="openSupabaseSaveGate"
+                      :loading="configLoading"
+                      :disabled="!canSyncToServe"
+                    >
+                      {{ runtimeStore.isError ? $t('retry') : $t('save_config') }}
+                    </BaseButton>
+                  </div>
+                  <div class="sb-disabled-overlay" v-if="!canSyncToServe">
+                    <div class="text-red text-sm">{{ $t('custom_audio_sync_disabled') }}</div>
+                  </div>
+                </div>
+
+                <div class="ts-setting-card-divider mt-4 pt-2">
+                  <SettingItem
+                    title="Mac 版 360 极速浏览器导出兼容"
+                    desc="仅适用于 Mac 端 360 极速浏览器卡死导出弹窗时使用；开启后会禁用常规导出"
+                  >
+                    <PopConfirm
+                      title="仅适用于 Mac 版 360 极速浏览器，开启后会使导出功能失效，确认切换吗？"
+                      @confirm="disable360"
+                    >
+                      <BaseButton size="small" type="info">切换跳过导出</BaseButton>
+                    </PopConfirm>
+                  </SettingItem>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- 6. 关于 -->
+          <div v-else-if="activeTab === 'about'" class="ts-setting-sections">
             <About />
-            <div class="text-md color-gray mt-10">Build {{ gitLastCommitHash }} {{ gitLastCommitTime }}</div>
+
+            <details class="ts-setting-foldout" :open="aboutLogOpen">
+              <summary>TypeScene 版本更新记录</summary>
+              <div class="mt-3">
+                <Log />
+              </div>
+            </details>
+
+            <div class="text-xs text-[var(--color-sub-text)]">Build {{ gitLastCommitHash }} {{ gitLastCommitTime }}</div>
           </div>
         </div>
       </div>
@@ -809,16 +995,20 @@ function disable360() {
       <div v-if="!historyBackups.length" class="color-gray">{{ $t('no_history_data') }}</div>
       <div v-else class="flex flex-col gap-3">
         <div>{{ $t('history_data_desc', { appName: APP_NAME }) }}</div>
-        <div v-for="(item, i) in historyBackups" :key="item.key" class="border rounded-md flex justify-between">
+        <div
+          v-for="(item, i) in historyBackups"
+          :key="item.key"
+          class="border border-[var(--color-line)] rounded-md p-2 flex justify-between items-center gap-2"
+        >
           <div>
-            <div class="">{{ i + 1 }}{{ $t('index_version_label') }}{{ item.hash }}</div>
-            <div class="color-gray">{{ $t('auto_backup_time') }}{{ formatHistoryTime(item.createdAt) }}</div>
+            <div>{{ i + 1 }}{{ $t('index_version_label') }}{{ item.hash }}</div>
+            <div class="text-xs text-[var(--color-sub-text)]">
+              {{ $t('auto_backup_time') }}{{ formatHistoryTime(item.createdAt) }}
+            </div>
           </div>
-          <div class="mt-2">
-            <BaseButton size="large" @click="openHistoryRestoreGate(item)" :disabled="restoreLoading">{{
-              $t('restore_this_version')
-            }}</BaseButton>
-          </div>
+          <BaseButton size="small" @click="openHistoryRestoreGate(item)" :disabled="restoreLoading">
+            {{ $t('restore_this_version') }}
+          </BaseButton>
         </div>
       </div>
     </div>
@@ -826,10 +1016,10 @@ function disable360() {
 
   <Dialog v-model="showSbFirstSyncChoiceDialog" :title="$t('remote_data_detected_title')">
     <div class="p-4 w-120">
-      <div class="">{{ $t('remote_data_detected_desc') }}</div>
+      <div>{{ $t('remote_data_detected_desc') }}</div>
       <div class="color-gray mt-2">{{ $t('push_local_desc') }}</div>
       <div class="color-gray">{{ $t('pull_remote_desc') }}</div>
-      <div class="flex justify-end mt-4">
+      <div class="flex justify-end gap-2 mt-4">
         <BaseButton size="large" :loading="sbSyncChoiceLoading" @click="onSbFirstSyncChoice('push_local')">{{
           $t('push_local')
         }}</BaseButton>
@@ -843,28 +1033,56 @@ function disable360() {
 
 <style scoped lang="scss">
 .col-line {
-  border-right: 2px solid var(--color-line);
+  border-right: 1px solid var(--color-line);
 }
 
 .setting {
+  .setting-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 0.75rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+
   .left {
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     align-items: center;
 
     .tabs {
-      padding: 0.6rem 0;
+      padding: 0.25rem 0;
       display: flex;
       flex-direction: column;
-      gap: 0.6rem;
+      gap: 0.25rem;
+
+      .tab-group-label {
+        padding: 0.55rem 0.65rem 0.2rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--color-sub-text);
+        letter-spacing: 0.04em;
+
+        &:first-child {
+          padding-top: 0.15rem;
+        }
+
+        @media (max-width: 1024px) {
+          display: none;
+        }
+      }
 
       .tab {
         @apply cursor-pointer flex items-center relative;
         border-radius: 0.5rem;
-        @apply w-auto p-1 lg:w-40 lg:p-2;
-        gap: 0.6rem;
-        transition: all 0.5s;
+        @apply w-auto px-2.5 py-2 lg:w-40;
+        gap: 0.55rem;
+        font-size: 0.92rem;
+        color: var(--color-main-text);
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease;
 
         svg {
           @apply text-lg shrink-0;
@@ -876,79 +1094,116 @@ function disable360() {
 
         &.active {
           background: var(--color-fourth);
+          color: var(--color-article);
+          font-weight: 600;
         }
       }
     }
   }
 
   .content {
-    .row {
-      min-height: 2.6rem;
+    .shortcut-toolbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: calc(var(--space) * 5);
-
-      .wrapper {
-        height: 2rem;
-        flex: 1;
-        display: flex;
-        justify-content: flex-end;
-        gap: var(--space);
-
-        span {
-          text-align: right;
-          color: gray;
-        }
-
-        .set-key {
-          align-items: center;
-
-          input {
-            width: 9rem;
-            box-sizing: border-box;
-            margin-right: 0.6rem;
-            height: 1.8rem;
-            outline: none;
-            font-size: 1rem;
-            border: 1px solid gray;
-            border-radius: 0.2rem;
-            padding: 0 0.3rem;
-            background: var(--color-second);
-            color: var(--color-font-1);
-          }
-        }
-      }
-
-      .main-title {
-        font-size: 1.1rem;
-        font-weight: bold;
-      }
-
-      .item-title {
-        font-size: 1rem;
-      }
-
-      .sub-title {
-        font-size: 0.9rem;
-      }
+      gap: 0.75rem;
+      flex-wrap: wrap;
     }
 
-    .body {
-      height: 100%;
-      overflow: hidden;
+    .shortcut-row {
       display: flex;
-      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      min-height: 2.65rem;
+      padding: 0.35rem 0;
+
+      & + .shortcut-row {
+        border-top: 1px solid var(--color-line);
+      }
     }
 
-    .scroll {
-      flex: 1;
-      padding-right: 0.6rem;
-      overflow: auto;
+    .shortcut-label {
+      font-size: 0.92rem;
+      color: var(--color-main-text);
     }
 
-    .line {
-      border-bottom: 1px solid #c4c3c3;
+    .shortcut-control {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      cursor: pointer;
+    }
+
+    .shortcut-kbd {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.18rem 0.55rem;
+      border-radius: 0.38rem;
+      border: 1px solid var(--color-line);
+      background: var(--color-second);
+      color: var(--color-article);
+      font-family: var(--word-font-family);
+      font-size: 0.82rem;
+      line-height: 1.3;
+    }
+
+    .shortcut-empty {
+      font-size: 0.82rem;
+      color: var(--color-sub-text);
+    }
+
+    .set-key {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.4rem;
+
+      input {
+        width: 8.5rem;
+        box-sizing: border-box;
+        height: 1.85rem;
+        outline: none;
+        font-size: 0.88rem;
+        border: 1px solid var(--color-select-bg);
+        border-radius: 0.35rem;
+        padding: 0 0.45rem;
+        background: var(--color-second);
+        color: var(--color-main-text);
+      }
+    }
+
+    .shortcut-hint {
+      font-size: 0.78rem;
+      color: var(--color-sub-text);
+    }
+
+    .legacy-tools-body {
+      margin-top: 0.75rem;
+    }
+
+    .legacy-warning {
+      font-size: 0.82rem;
+      color: var(--color-sub-text);
+      background: var(--color-second);
+      border: 1px solid var(--color-line);
+      border-radius: 0.5rem;
+      padding: 0.55rem 0.75rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .sb-disabled-overlay {
+      position: absolute;
+      inset: 0;
+      background: var(--color-card-bg);
+      opacity: 0.92;
+      cursor: not-allowed;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 0.5rem;
     }
   }
 }

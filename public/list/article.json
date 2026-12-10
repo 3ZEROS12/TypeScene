@@ -12,13 +12,155 @@
     "version": 1,
     "type": "article",
     "isDefault": false,
-    "recommended": true,
+    "recommended": false,
     "userId": "00000000-0000-0000-0000-000000000001",
     "createdAt": "2026-05-12 02:04:50.831091",
     "updatedAt": "2026-06-03 15:27:15.113708",
-    "cover": "\/imgs\/covers\/nce-1.png",
+    "cover": "/imgs/covers/nce-1.png",
     "hidden": false,
     "category": "文章学习",
-    "tags": ["新概念英语"]
+    "tags": [
+      "新概念英语"
+    ]
+  },
+  {
+    "id": 3001,
+    "enName": "ieltsSpeaking1",
+    "name": "雅思口语 Part 1",
+    "description": "12 个 Part 1 高频话题的短答，跟写练口语开场句与理由句。",
+    "categoryId": 5,
+    "url": "IELTS_SPEAKING_PART1.json",
+    "length": 12,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "version": 1,
+    "type": "article",
+    "isDefault": false,
+    "recommended": false,
+    "userId": "00000000-0000-0000-0000-000000000001",
+    "createdAt": "2026-11-30 11:30:00.000000",
+    "updatedAt": "2026-11-30 11:30:00.000000",
+    "cover": null,
+    "hidden": false,
+    "category": "雅思口语",
+    "tags": [
+      "雅思",
+      "口语"
+    ]
+  },
+  {
+    "id": 3002,
+    "enName": "ieltsSpeaking2",
+    "name": "雅思口语 Part 2",
+    "description": "10 张话题卡的 1.5 分钟独白，练叙事结构与连接词。",
+    "categoryId": 5,
+    "url": "IELTS_SPEAKING_PART2.json",
+    "length": 10,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "version": 1,
+    "type": "article",
+    "isDefault": false,
+    "recommended": false,
+    "userId": "00000000-0000-0000-0000-000000000001",
+    "createdAt": "2026-11-30 11:30:00.000000",
+    "updatedAt": "2026-11-30 11:30:00.000000",
+    "cover": null,
+    "hidden": false,
+    "category": "雅思口语",
+    "tags": [
+      "雅思",
+      "口语"
+    ]
+  },
+  {
+    "id": 3003,
+    "enName": "ieltsWriting",
+    "name": "雅思写作论证段",
+    "description": "10 个高频大作文主题的论证段，练观点句与论证链。",
+    "categoryId": 5,
+    "url": "IELTS_WRITING.json",
+    "length": 10,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "version": 1,
+    "type": "article",
+    "isDefault": false,
+    "recommended": false,
+    "userId": "00000000-0000-0000-0000-000000000001",
+    "createdAt": "2026-11-30 11:30:00.000000",
+    "updatedAt": "2026-11-30 11:30:00.000000",
+    "cover": null,
+    "hidden": false,
+    "category": "雅思写作",
+    "tags": [
+      "雅思",
+      "写作"
+    ]
+  },
+  {
+    "id": 3004,
+    "enName": "dailyEnglish",
+    "name": "日常英语场景对话",
+    "description": "20 个生活场景的 A/B 对话：点餐、问路、租房、看病……练真实口语。",
+    "categoryId": 5,
+    "url": "DAILY_ENGLISH.json",
+    "length": 20,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "version": 1,
+    "type": "article",
+    "isDefault": false,
+    "recommended": false,
+    "userId": "00000000-0000-0000-0000-000000000001",
+    "createdAt": "2026-11-30 11:30:00.000000",
+    "updatedAt": "2026-11-30 11:30:00.000000",
+    "cover": null,
+    "hidden": false,
+    "category": "日常英语",
+    "tags": [
+      "日常",
+      "口语"
+    ]
+  },
+  {
+    "id": "4001",
+    "enName": "SQL in Practice",
+    "name": "SQL 实战练习",
+    "description": "12 个完整查询：过滤聚合、JOIN、CTE、窗口函数、去重、行转列、日期分桶。每行附中文解释。",
+    "category": "编程",
+    "tags": [
+      "SQL",
+      "数据库"
+    ],
+    "url": "SQL_PRACTICE.json",
+    "length": 12,
+    "language": "en",
+    "translateLanguage": "zh-CN",
+    "type": "article",
+    "version": 1,
+    "recommended": false,
+    "cover": null,
+    "hidden": false
+  },
+  {
+    "id": "4002",
+    "enName": "Python in Practice",
+    "name": "Python 实战练习",
+    "description": "12 个完整数据转换：CSV 汇总、分组、计数、去重、正则解析、日期迭代、批量改名演练、dataclass 校验、流式读取、嵌套拍平。每行附中文解释。",
+    "category": "编程",
+    "tags": [
+      "Python",
+      "数据处理"
+    ],
+    "url": "PYTHON_PRACTICE.json",
+    "length": 12,
+    "language": "en",
+    "translateLanguage": "zh-CN",
+    "type": "article",
+    "version": 1,
+    "recommended": false,
+    "cover": null,
+    "hidden": false
   }
 ]

@@ -3,7 +3,8 @@ import { getDefaultDict } from '@/core/types/func.ts'
 import { parseSentence } from '@/core/hooks/article.ts'
 import { useBaseStore } from '@/core/stores/base.ts'
 import { DICT_LIST } from '@/core/config/env.ts'
-import { _getDictDataByUrl, isDictIdMatch, resourceWrap } from '@/core/utils'
+import { _getDictDataByUrl, isDictIdMatch } from '@/core/utils'
+import { fetchDictListJson } from '@/core/utils/dictList'
 import type { SentencePracticeItem, SentencePracticeSource } from './types.ts'
 
 function createSentence(source: SentencePracticeSource): Sentence {
@@ -69,8 +70,7 @@ export function usePracticeSentenceInit() {
   async function loadDictById(dictId: string | number): Promise<Dict> {
     let dict = store.word.bookList.find(item => isDictIdMatch(item, dictId))
 
-    const response = await fetch(resourceWrap(DICT_LIST.WORD.ALL))
-    const dictList = await response.json()
+    const dictList = await fetchDictListJson(DICT_LIST.WORD.ALL)
     if (!dict) {
       dict = dictList.flat().find((item: Dict) => isDictIdMatch(item, dictId)) as Dict
     }

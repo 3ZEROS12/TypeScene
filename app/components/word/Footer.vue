@@ -13,7 +13,7 @@ import {
   useInjectedDisplayActions,
   useInjectedDisplayPolicy,
 } from '@/core/composables/practice-words/usePracticeDisplayPolicy.ts'
-import { computed, type Ref } from 'vue'
+import { computed, inject, onMounted, ref, type Ref } from 'vue'
 import { getPracticeFlowDisplayState } from '@/core/composables/practice-words/practice-flow-display.ts'
 
 const statStore = usePracticeStore()
@@ -26,10 +26,17 @@ const emit = defineEmits<{
   skipStep: []
 }>()
 
-let practiceData = inject<PracticeData>('practiceData')
+const practiceData = inject<PracticeData>('practiceData')!
 const activeCursor = inject<Ref<PracticeFlowCursor>>('practiceFlowCursor')!
 const activeFlowConfig = inject<Ref<PracticeFlowConfig>>('practiceFlowConfig')!
 const bumpPracticeTimerActivity = inject<(() => void) | undefined>('bumpPracticeTimerActivity', undefined)
+
+const settingDialogRef = ref<InstanceType<typeof SettingDialog> | null>(null)
+const teleportReady = ref(false)
+
+onMounted(() => {
+  teleportReady.value = !!document.getElementById('aside-practice-tools')
+})
 
 function onTimerRowClick() {
   if (statStore.timerPaused) {
@@ -38,10 +45,6 @@ function onTimerRowClick() {
   } else {
     statStore.pauseTimer('manual')
   }
-}
-
-function format(val: number, suffix: string = '', check: number = -1) {
-  return val === check ? '-' : val + suffix
 }
 
 const flowDisplay = computed(() =>
@@ -56,283 +59,310 @@ const flowDisplay = computed(() =>
 const status = computed(() => flowDisplay.value.status)
 const stages = computed(() => flowDisplay.value.stages)
 const showSkipStep = computed(() => flowDisplay.value.showSkipStep)
+
+const progressTooltip = computed(() => {
+  const cur = practiceData.index + 1
+  const total = practiceData.words.length
+  const wrong = practiceData.wrongWords.length
+  const allWrong = practiceData.allWrongWords.length
+  return `${status.value} · 进度 ${cur}/${total} · 本轮错 ${wrong} · 累计错 ${allWrong}/${statStore.total}`
+})
 </script>
 
 <template>
   <div class="footer">
-    <Tooltip
-      :title="`${settingStore.showToolbar ? $t('collapse') : $t('expand')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleToolbar]})`"
-    >
-      <IconFluentChevronLeft20Filled
-        @click="settingStore.showToolbar = !settingStore.showToolbar"
-        class="arrow"
-        :class="!settingStore.showToolbar && 'down'"
-        color="#999"
-      />
-    </Tooltip>
+    <SettingDialog ref="settingDialogRef" type="word" hide-trigger />
 
-    <div class="bottom">
-      <StageProgress :stages="stages" />
-
-      <div class="flex justify-between items-center">
-        <div class="stat">
-          <div class="row">
-            <Tooltip title="进度 / 错误数 / 单词数">
-              <div class="shrink-0">
-                <span> {{ practiceData.index + 1 }}</span> /
-                <span class="color-red"> {{ format(practiceData.wrongWords.length, '', 0) }}</span> /
-                <span>{{ practiceData.words.length }}</span>
-              </div>
-            </Tooltip>
-            <div class="line"></div>
-            <div class="name">{{ status }}</div>
-          </div>
-          <div class="row">
-            <Tooltip title="点击可暂停或恢复学习计时">
-              <div class="num cursor-pointer" @click="onTimerRowClick">
-                <template v-if="statStore.timerPaused">
-                  <IconFluentPause20Regular width="18" height="18" class="inline-block align-middle" />
-                </template>
-                <template v-else> {{ Math.floor(statStore.spend / 1000 / 60) }}{{ $t('minutes') }} </template>
-              </div>
-            </Tooltip>
-            <div class="line"></div>
-            <div class="name">{{ $t('time') }}</div>
-          </div>
-          <div class="row">
-            <Tooltip title="总错词数 | 总词数">
-              <div class="num">{{ format(practiceData.allWrongWords.length, '', 0) }} | {{ statStore.total }}</div>
-            </Tooltip>
-            <div class="line"></div>
-            <div class="name">{{ $t('total_words') }}</div>
-          </div>
-        </div>
-        <div class="flex gap-2 justify-center items-center" id="toolbar-icons">
-          <SettingDialog type="word" />
-
-          <VolumeSettingMiniDialog />
-
-          <BaseIcon
-            v-if="showSkipStep"
-            @click="emit('skipStep')"
-            :title="`${$t('skip_to_next_stage')}(${settingStore.shortcutKeyMap[ShortcutKey.NextStep]})`"
-          >
-            <IconFluentArrowRight16Regular />
-          </BaseIcon>
-
-          <BaseIcon
-            @click="displayActions.toggleDictation()"
-            :title="`${$t('toggle_dictation_mode')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleDictation]})`"
-          >
-            <IconFluentEyeOff16Regular v-if="effective.isWordMasked" />
-            <IconFluentEye16Regular v-else />
-          </BaseIcon>
-
-          <BaseIcon
-            :title="`${$t('toggle_translation')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleShowTranslate]})`"
-            @click="displayActions.toggleTranslate()"
-          >
-            <IconPhTranslate v-if="effective.isShowTranslate" />
-            <IconFluentTranslateOff16Regular v-else />
-          </BaseIcon>
-
-          <BaseIcon
-            @click="settingStore.showPanel = !settingStore.showPanel"
-            :title="`${$t('word_list')}(${settingStore.shortcutKeyMap[ShortcutKey.TogglePanel]})`"
-          >
-            <IconFluentTextListAbcUppercaseLtr20Regular />
-          </BaseIcon>
-        </div>
+    <!-- 桌面端：功能键收入左侧导航栏「设置」上方 -->
+    <Teleport v-if="teleportReady" to="#aside-practice-tools">
+      <div
+        class="aside-tool-row"
+        :class="{ 'is-active': settingStore.showPanel }"
+        :title="`${$t('word_list')}(${settingStore.shortcutKeyMap[ShortcutKey.TogglePanel]})`"
+        @mousedown.prevent
+        @click="settingStore.showPanel = !settingStore.showPanel"
+      >
+        <IconFluentTextListAbcUppercaseLtr20Regular />
+        <span>词表</span>
       </div>
-    </div>
-    <div class="progress-wrap flex gap-3 items-center color-gray">
-      <span class="shrink-0">{{ status }}</span>
-      <StageProgress :stages="stages" />
-      <Tooltip title="进度 / 错误数 / 单词数">
-        <div class="shrink-0">
-          <span> {{ practiceData.index + 1 }}</span> /
-          <span class="color-red"> {{ format(practiceData.wrongWords.length, '', 0) }}</span> /
-          <span>{{ practiceData.words.length }}</span>
+
+      <div
+        class="aside-tool-row"
+        :class="{ 'is-active': effective.isWordMasked }"
+        :title="`${$t('toggle_dictation_mode')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleDictation]})`"
+        @mousedown.prevent
+        @click="displayActions.toggleDictation()"
+      >
+        <IconFluentEyeOff16Regular v-if="effective.isWordMasked" />
+        <IconFluentEye16Regular v-else />
+        <span>默写</span>
+      </div>
+
+      <div
+        class="aside-tool-row"
+        :class="{ 'is-active': effective.isShowTranslate }"
+        :title="`${$t('toggle_translation')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleShowTranslate]})`"
+        @mousedown.prevent
+        @click="displayActions.toggleTranslate()"
+      >
+        <IconPhTranslate v-if="effective.isShowTranslate" />
+        <IconFluentTranslateOff16Regular v-else />
+        <span>释义</span>
+      </div>
+
+      <div
+        v-if="showSkipStep"
+        class="aside-tool-row"
+        :title="`${$t('skip_to_next_stage')}(${settingStore.shortcutKeyMap[ShortcutKey.NextStep]})`"
+        @mousedown.prevent
+        @click="emit('skipStep')"
+      >
+        <IconFluentArrowRight16Regular />
+        <span>跳过</span>
+      </div>
+
+      <div
+        class="aside-tool-row"
+        title="音效设置"
+        @mousedown.prevent
+        @click="settingDialogRef?.openSoundTab()"
+      >
+        <IconClarityVolumeUpLine />
+        <span>音效</span>
+      </div>
+
+      <div
+        class="aside-tool-row"
+        :title="$t('word_settings')"
+        @mousedown.prevent
+        @click="settingDialogRef?.open(1)"
+      >
+        <IconFluentOptions20Regular />
+        <span>练习设置</span>
+      </div>
+    </Teleport>
+
+    <!-- 桌面端：右侧边竖排进度条 -->
+    <div class="right-progress-rail" :class="{ 'is-hidden': !settingStore.showToolbar }">
+      <Tooltip :title="progressTooltip">
+        <div class="rail-stat">
+          <div class="rail-count">{{ practiceData.index + 1 }}/{{ practiceData.words.length }}</div>
+          <div v-if="practiceData.wrongWords.length > 0" class="rail-wrong">
+            {{ practiceData.wrongWords.length }}
+          </div>
         </div>
       </Tooltip>
+
+      <div class="rail-bar-wrap">
+        <StageProgress :stages="stages" vertical />
+      </div>
+
+      <Tooltip title="点击可暂停或恢复学习计时">
+        <div class="rail-timer" @mousedown.prevent @click="onTimerRowClick">
+          <IconFluentPause20Regular v-if="statStore.timerPaused" width="14" height="14" />
+          <span v-else>{{ Math.floor(statStore.spend / 1000 / 60) }}m</span>
+        </div>
+      </Tooltip>
+    </div>
+
+    <!-- 移动端（<= 768px）：左侧边栏隐藏时保留底部精简条 -->
+    <div class="mobile-footer-bar">
+      <div class="mobile-progress">
+        <StageProgress :stages="stages" />
+      </div>
+      <div class="mobile-actions">
+        <span class="mobile-count">{{ practiceData.index + 1 }}/{{ practiceData.words.length }}</span>
+        <BaseIcon :title="$t('word_settings')" @click="settingDialogRef?.open(1)">
+          <IconFluentOptions20Regular />
+        </BaseIcon>
+        <VolumeSettingMiniDialog />
+        <BaseIcon v-if="showSkipStep" :title="$t('skip_to_next_stage')" @click="emit('skipStep')">
+          <IconFluentArrowRight16Regular />
+        </BaseIcon>
+        <BaseIcon :title="$t('toggle_dictation_mode')" @click="displayActions.toggleDictation()">
+          <IconFluentEyeOff16Regular v-if="effective.isWordMasked" />
+          <IconFluentEye16Regular v-else />
+        </BaseIcon>
+        <BaseIcon :title="$t('toggle_translation')" @click="displayActions.toggleTranslate()">
+          <IconPhTranslate v-if="effective.isShowTranslate" />
+          <IconFluentTranslateOff16Regular v-else />
+        </BaseIcon>
+        <BaseIcon :title="$t('word_list')" @click="settingStore.showPanel = !settingStore.showPanel">
+          <IconFluentTextListAbcUppercaseLtr20Regular />
+        </BaseIcon>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped lang="scss">
 .footer {
-  flex-shrink: 0;
-  width: var(--toolbar-width);
   position: relative;
-  z-index: 20; // 提高z-index确保在最上方
+  z-index: 20;
+}
 
-  &.hide {
-    margin-bottom: -6rem;
-    margin-top: 3rem;
-
-    .progress-wrap {
-      bottom: calc(100% + 1.8rem);
-    }
+@media (min-width: 769px) {
+  .footer {
+    width: 0;
+    height: 0;
+    pointer-events: none;
   }
 
-  .bottom {
-    @apply relative w-full box-border rounded-xl bg-second shadow-lg z-10 mb-3;
-    padding: 0.2rem var(--space) calc(0.4rem + env(safe-area-inset-bottom, 0px)) var(--space);
+  .mobile-footer-bar {
+    display: none;
+  }
+}
 
-    .stat {
-      @apply flex justify-around gap-[var(--stat-gap)] mt-1;
+.aside-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.42rem 0.5rem;
+  margin: 0.18rem 0;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  color: var(--color-main-text);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+  user-select: none;
 
-      .row {
-        @apply flex flex-col items-center gap-1 text-gray;
-
-        .line {
-          height: 1px;
-          width: 100%;
-          background: var(--color-sub-gray);
-        }
-      }
-    }
+  svg {
+    flex-shrink: 0;
+    font-size: 1.125rem;
   }
 
-  .progress-wrap {
-    width: var(--toolbar-width);
-    transition: bottom 0.3s ease;
-    padding: 0 0.6rem;
-    box-sizing: border-box;
-    position: fixed;
-    bottom: 1rem;
-    z-index: 1; // 确保进度条也在最上方
+  span {
+    flex-shrink: 0;
+    white-space: nowrap;
+    transition: opacity 0.2s ease;
   }
 
-  .arrow {
-    position: absolute;
-    top: -40%;
-    left: 50%;
-    cursor: pointer;
-    transition:
-      top 0.5s ease,
-      transform 0.5s ease;
-    transform: rotate(-90deg);
-    padding: 0.5rem;
-    font-size: 1.2rem;
+  &:hover {
+    background: var(--color-fourth);
+  }
 
-    &.down {
-      top: -90%;
-      transform: rotate(90deg);
-    }
+  &.is-active {
+    background: var(--color-fourth);
+    color: var(--color-link);
+  }
+}
+
+.right-progress-rail {
+  position: fixed;
+  right: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  user-select: none;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+
+  &.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(120%, -50%);
+  }
+}
+
+.rail-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
+  line-height: 1.2;
+}
+
+.rail-count {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-font-2);
+  opacity: 0.78;
+}
+
+.rail-wrong {
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.rail-bar-wrap {
+  height: clamp(150px, 32vh, 250px);
+  width: 6px;
+  display: flex;
+  justify-content: center;
+}
+
+.rail-timer {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-font-2);
+  opacity: 0.75;
+  cursor: pointer;
+  padding: 0.15rem 0.25rem;
+  border-radius: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &:hover {
+    opacity: 1;
+    background: var(--color-third);
   }
 }
 
 @media (max-width: 768px) {
+  .right-progress-rail {
+    display: none;
+  }
+
   .footer {
     width: 100%;
-
-    .bottom {
-      padding: 0.3rem 0.5rem 0.5rem 0.5rem;
-      border-radius: 0.4rem;
-
-      .stat {
-        margin-top: 0.3rem;
-        gap: 0.2rem;
-        flex-direction: row;
-        overflow-x: auto;
-
-        .row {
-          min-width: 3.5rem;
-          gap: 0.2rem;
-
-          .num {
-            font-size: 0.8rem;
-            font-weight: bold;
-          }
-
-          .name {
-            font-size: 0.7rem;
-          }
-        }
-      }
-
-      // 移动端按钮组调整 - 改为网格布局
-      .flex.gap-2 {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0.4rem;
-        justify-content: center;
-
-        .base-icon {
-          padding: 0.3rem;
-          font-size: 1rem;
-          min-height: 44px;
-          min-width: 44px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-      }
-    }
-
-    .progress-wrap {
-      width: 100%;
-      padding: 0 0.5rem;
-      bottom: 0.5rem;
-    }
-
-    .arrow {
-      font-size: 1rem;
-      padding: 0.3rem;
-    }
+    pointer-events: auto;
   }
-}
 
-// 超小屏幕适配
-@media (max-width: 480px) {
-  .footer {
-    .bottom {
-      padding: 0.2rem 0.3rem 0.3rem 0.3rem;
+  .mobile-footer-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.4rem 0.65rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+    border-radius: 0.5rem;
+    background: var(--color-second);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    margin-bottom: 0.35rem;
+  }
 
-      .stat {
-        margin-top: 0.2rem;
-        gap: 0.1rem;
+  .mobile-progress {
+    width: 100%;
+  }
 
-        .row {
-          min-width: 3rem;
-          gap: 0.1rem;
+  .mobile-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+  }
 
-          .num {
-            font-size: 0.7rem;
-          }
-
-          .name {
-            font-size: 0.6rem;
-          }
-
-          // 隐藏部分统计信息，只保留关键数据
-          &:nth-child(n + 3) {
-            display: none;
-          }
-        }
-      }
-
-      .flex.gap-2 {
-        gap: 0.2rem;
-
-        .base-icon {
-          padding: 0.2rem;
-          font-size: 0.9rem;
-        }
-      }
-    }
-
-    .progress-wrap {
-      padding: 0 0.3rem;
-      bottom: 0.3rem;
-    }
+  .mobile-count {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-font-2);
+    margin-right: auto;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .footer .progress-wrap,
-  .footer .arrow {
+  .right-progress-rail,
+  .aside-tool-row {
     transition-duration: 0.01ms;
   }
 }

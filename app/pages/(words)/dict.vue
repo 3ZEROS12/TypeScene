@@ -11,6 +11,8 @@ import {
   PopConfirm,
   Textarea,
   Toast,
+  type FormRules,
+  type FormType,
 } from '@/base'
 import { queryWord } from '@/core/apis/words.ts'
 import EditBook from '@/components/article/EditBook.vue'
@@ -33,11 +35,11 @@ import {
   ensureCustomDictCopy,
   isMobile,
   loadJsLib,
-  resourceWrap,
   reverse,
   shuffle,
   useNav,
 } from '@/core/utils'
+import { fetchDictListJson } from '@/core/utils/dictList'
 import { getPracticeWordCacheLocal } from '@/core/utils/cache.ts'
 import saveAs from 'file-saver'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -71,13 +73,13 @@ const getDefaultFormWord = () => {
 }
 let isOperate = $ref(false)
 let wordForm = $ref(getDefaultFormWord())
-let wordFormRef = $ref()
-const wordRules = reactive({
+let wordFormRef = $ref<FormType | null>(null)
+const wordRules: FormRules = {
   word: [
     { required: true, message: '请输入单词', trigger: 'blur' },
     { max: 100, message: '名称不能超过100个字符', trigger: 'blur' },
   ],
-})
+}
 let studyLoading = $ref(false)
 let officialWordSnapshot = $ref<Word | null>(null)
 let wordSearchLoading = $ref(false)
@@ -214,7 +216,7 @@ async function onSubmitWord() {
   })
 }
 
-async function batchDel(ids: string[]) {
+async function batchDel(ids: (string | number)[]) {
   let localHandle = () => {
     ids.map(id => {
       let rIndex2 = allList.findIndex(v => v.id === id)
@@ -302,7 +304,7 @@ onMounted(async () => {
     } else {
       if (!runtimeStore.editDict.words.length && !runtimeStore.editDict.custom && !runtimeStore.editDict.system) {
         loading = true
-        let dictList = await fetch(resourceWrap(DICT_LIST.WORD.ALL)).then(r => r.json())
+        let dictList = await fetchDictListJson(DICT_LIST.WORD.ALL)
         let dict = await _getDictDataByUrl(runtimeStore.editDict)
         let r = dictList.find(v => [v.enName, v.id].includes(runtimeStore.editDict.id))
         if (r) {
@@ -365,21 +367,14 @@ async function startPractice(query = {}) {
     await wordPersistence.clear()
   }
   await base.changeDict(runtimeStore.editDict)
-  window.umami?.track('startStudyWord', {
-    name: store.sdict.name,
-    index: store.sdict.lastLearnIndex,
-    perDayStudyNumber: store.sdict.perDayStudyNumber,
-    custom: store.sdict.custom,
-    complete: store.sdict.complete,
-    wordPracticeMode: settingStore.wordPracticeMode,
-  })
   let currentStudy = getCurrentStudyWord()
   nav('practice-words/' + store.sdict.id, query, { taskWords: currentStudy })
 }
 
 async function addMyStudyList() {
   if (!runtimeStore.editDict.words.length) {
-    return Toast.warning('没有单词可学习！')
+    Toast.warning('没有单词可学习！')
+    return
   }
   showPracticeSettingDialog = true
 }
@@ -562,7 +557,7 @@ defineRender(() => {
   return (
     <BasePage>
       {showBookDetail.value ? (
-        <div className="card mb-0 dict-detail-card flex flex-col">
+        <div class="card mb-0 dict-detail-card flex flex-col">
           <div class="dict-header flex justify-between items-center relative">
             <BackIcon class="dict-back z-2" />
             <div class="dict-title absolute page-title text-align-center w-full">{runtimeStore.editDict.name}</div>
@@ -630,7 +625,7 @@ defineRender(() => {
                     index={val.index}
                     showCollectIcon={false}
                     showMarkIcon={false}
-                    excludeDictId={runtimeStore.editDict.id}
+                    excludeDictId={String(runtimeStore.editDict.id ?? '')}
                     item={val.item}
                   >
                     {{

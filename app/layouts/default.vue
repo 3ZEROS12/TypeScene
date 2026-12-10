@@ -2,7 +2,7 @@
 import { BaseIcon, ToastComponent } from '@/base'
 import Logo from '@/components/Logo.vue'
 import IeDialog from '@/components/dialog/IeDialog.vue'
-import useTheme from '@/core/hooks/theme.ts'
+import useTheme, { getThemeLabel } from '@/core/hooks/theme.ts'
 import { useRuntimeStore } from '@/core/stores/runtime.ts'
 import { useSettingStore } from '@/core/stores/setting.ts'
 import { ShortcutKey } from '@/core/types/enum.ts'
@@ -11,9 +11,8 @@ import { useRoute, useRouter } from 'vue-router'
 import 'vue-virtual-scroller/dist/vue-virtual-scroller.css'
 import { useInit } from '@/core/composables/useInit.ts'
 import { useI18n } from 'vue-i18n'
-import { Supabase } from '@/core/utils/supabase.ts'
-import MiniProgram from '@/components/MiniProgram.vue'
 import WordCollectPopover from '@/components/word/WordCollectPopover.vue'
+import WordLookupPopover from '@/components/word/WordLookupPopover.vue'
 
 const router = useRouter()
 const { toggleTheme, getTheme, setTheme } = useTheme()
@@ -21,6 +20,10 @@ const runtimeStore = useRuntimeStore()
 const settingStore = useSettingStore()
 let expand = $ref(false)
 const init = useInit()
+
+const LAST_ROUTE_STORAGE_KEY = 'typescene-last-route'
+const STARTUP_PAGE_STORAGE_KEY = 'typescene-startup-page'
+const LEARNING_HUB_ROUTES = ['/words', '/articles', '/scenes']
 
 function toggleExpand(n: boolean) {
   expand = n
@@ -33,6 +36,11 @@ watch(
     if (!n) return
     toggleExpand(settingStore.sideExpand)
     setTheme(settingStore.theme)
+    if (import.meta.client) {
+      try {
+        localStorage.setItem(STARTUP_PAGE_STORAGE_KEY, settingStore.startupPage || 'last')
+      } catch {}
+    }
   }
 )
 
@@ -43,16 +51,40 @@ watch(
   }
 )
 
+watch(
+  () => settingStore.startupPage,
+  n => {
+    if (import.meta.client && n) {
+      try {
+        localStorage.setItem(STARTUP_PAGE_STORAGE_KEY, n)
+      } catch {}
+    }
+  }
+)
+
 const { locales, setLocale } = useI18n()
 const route = useRoute()
 
+watch(
+  () => route.path,
+  path => {
+    if (import.meta.client && LEARNING_HUB_ROUTES.includes(path)) {
+      try {
+        localStorage.setItem(LAST_ROUTE_STORAGE_KEY, path)
+      } catch {}
+    }
+  },
+  { immediate: true }
+)
+
 const showIcon = $computed(() => {
-  return ['/words', '/articles', '/setting', '/help', '/doc', '/feedback'].includes(route.path)
+  return ['/words', '/articles', '/scenes', '/setting', '/help'].includes(route.path)
 })
+
+const currentThemeLabel = $computed(() => getThemeLabel(getTheme()))
 
 onMounted(() => {
   init()
-  window.umami?.track('sync', { check: Supabase.check() })
 })
 
 function onMouseEnter() {
@@ -70,7 +102,7 @@ function onMouseLeave() {
     <div class="aside space"></div>
     <div class="aside fixed" :class="!expand && 'hidden-span'" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave">
       <div class="top p-4">
-        <div v-if="expand" class="flex justify-between">
+        <div v-if="expand" class="flex justify-between items-center mb-2">
           <Logo />
           <BaseIcon
             class="transform-scale-80 border border-1 border-solid border-gray"
@@ -91,36 +123,31 @@ function onMouseLeave() {
           <IconFluentBookLetter20Regular />
           <span>{{ $t('articles') }}</span>
         </NuxtLink>
-        <NuxtLink to="/feedback" class="row">
-          <IconFluentCommentEdit20Regular />
-          <span>{{ $t('feedback') }}</span>
+        <NuxtLink id="scenes" to="/scenes" class="row">
+          <IconFluentChatBubblesQuestion20Regular />
+          <span>场景</span>
         </NuxtLink>
-        <NuxtLink to="/doc" class="row">
-          <IconFluentDocument20Regular />
-          <span>{{ $t('document') }}</span>
-        </NuxtLink>
-        <NuxtLink to="/help" class="row">
-          <IconFluentQuestionCircle20Regular />
-          <span>{{ $t('help') }}</span>
-        </NuxtLink>
-        <!--        <div class="row" @click="router.push('/user')">-->
-        <!--          <IconFluentPerson20Regular/>-->
-        <!--          <span >用户</span>-->
-        <!--        </div>-->
       </div>
-      <div class="px-4 pb-2 border-0 border-t-1 border-solid border-[var(--color-line)]">
-        <NuxtLink to="/setting" class="row">
-          <IconFluentSettings20Regular />
-          <span>{{ $t('setting') }}</span>
-          <div class="red-point" :class="!settingStore.sideExpand && 'top-1 right-0'" v-if="runtimeStore.isError"></div>
-        </NuxtLink>
+      <div class="aside-bottom">
+        <div id="aside-practice-tools" class="aside-practice-tools px-4"></div>
+        <div class="px-4 pb-2 border-0 border-t-1 border-solid border-[var(--color-line)]">
+          <NuxtLink to="/help" class="row">
+            <IconFluentQuestionCircle20Regular />
+            <span>{{ $t('help') }}</span>
+          </NuxtLink>
+          <NuxtLink to="/setting" class="row">
+            <IconFluentSettings20Regular />
+            <span>{{ $t('setting') }}</span>
+            <div class="red-point" :class="!settingStore.sideExpand && 'top-1 right-0'" v-if="runtimeStore.isError"></div>
+          </NuxtLink>
+        </div>
       </div>
     </div>
 
     <!-- 移动端顶部菜单栏 -->
     <div class="mobile-top-nav" :class="{ collapsed: settingStore.mobileNavCollapsed }">
       <div class="nav-items">
-        <div class="nav-item" @click="router.push('/')" :class="{ active: route.path === '/' }">
+        <div class="nav-item" @click="router.push('/?welcome=1')" :class="{ active: route.path === '/' }">
           <IconFluentHome20Regular />
           <span>{{ $t('home_page') }}</span>
         </div>
@@ -131,6 +158,14 @@ function onMouseLeave() {
         <div class="nav-item" @click="router.push('/articles')" :class="{ active: route.path?.includes('/articles') }">
           <IconFluentBookLetter20Regular />
           <span>{{ $t('articles') }}</span>
+        </div>
+        <div
+          class="nav-item"
+          @click="router.push('/scenes')"
+          :class="{ active: route.path?.includes('/scenes') || route.path?.includes('/practice-scene') }"
+        >
+          <IconFluentChatBubblesQuestion20Regular />
+          <span>场景</span>
         </div>
         <div class="nav-item" @click="router.push('/setting')" :class="{ active: route.path === '/setting' }">
           <IconFluentSettings20Regular />
@@ -149,7 +184,7 @@ function onMouseLeave() {
     <div class="flex-1 z-1 relative main-content overflow-x-hidden">
       <div
         class="mt-3 center relative z-9999 pointer-events-none"
-        @click="router.push('/setting?index=6 ')"
+        @click="router.push('/setting?tab=data')"
         v-if="runtimeStore.isError"
       >
         <ToastComponent
@@ -160,12 +195,9 @@ function onMouseLeave() {
           :message="$t('sync_failed_toast')"
         />
       </div>
-      <!--      <slot></slot>-->
       <router-view></router-view>
 
       <div class="absolute right-4 top-4 flex z-1 gap-2" v-if="showIcon">
-        <MiniProgram v-if="settingStore.load && !settingStore.first" />
-
         <div class="relative group">
           <BaseIcon>
             <IconPhTranslate />
@@ -182,15 +214,17 @@ function onMouseLeave() {
         </div>
 
         <BaseIcon
-          :title="`${$t('toggle_theme')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleTheme]})`"
+          :title="`切换护眼主题（当前：${currentThemeLabel}，快捷键 ${settingStore.shortcutKeyMap[ShortcutKey.ToggleTheme]}）`"
           @click="toggleTheme"
         >
-          <IconFluentWeatherMoon16Regular v-if="getTheme() === 'light'" />
-          <IconFluentWeatherSunny16Regular v-else />
+          <IconFluentWeatherSunny16Regular v-if="getTheme() === 'paper'" />
+          <IconFluentColor20Regular v-else-if="getTheme() === 'sage'" />
+          <IconFluentWeatherMoon16Regular v-else />
         </BaseIcon>
       </div>
     </div>
     <WordCollectPopover />
+    <WordLookupPopover />
   </div>
 </template>
 
@@ -209,14 +243,38 @@ function onMouseLeave() {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: rgb(0 0 0 / 3%) 0px 0px 12px 0px;
+  border-right: 1px solid var(--color-line);
   width: var(--aside-width);
   transition: all 0.3s;
   z-index: 2;
   overflow: hidden;
 
+  .top {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .aside-bottom {
+    flex-shrink: 0;
+  }
+
+  .aside-practice-tools {
+    border-top: 1px solid var(--color-line);
+    padding-top: 0.35rem;
+    padding-bottom: 0.25rem;
+
+    &:empty {
+      display: none;
+    }
+  }
+
   &.hidden-span {
-    span {
+    :deep(span) {
       opacity: 0;
     }
   }
@@ -246,7 +304,7 @@ function onMouseLeave() {
   right: 0;
   background: var(--color-second);
   border-bottom: 1px solid var(--color-item-border);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
   z-index: 1000;
   transition: all 0.3s ease;
 
@@ -336,13 +394,11 @@ function onMouseLeave() {
 }
 
 .main-content {
-  // 移动端时为主内容区域添加顶部内边距，避免被顶部菜单遮挡
   @media (max-width: 768px) {
     padding-top: 4rem;
   }
 }
 
-// 移动端隐藏左侧菜单栏
 @media (max-width: 768px) {
   .aside {
     display: none;
@@ -358,7 +414,6 @@ function onMouseLeave() {
   }
 }
 
-// 桌面端隐藏移动端顶部菜单栏
 @media (min-width: 769px) {
   .mobile-top-nav {
     display: none;
