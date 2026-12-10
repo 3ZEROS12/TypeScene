@@ -34,7 +34,7 @@ const props = withDefaults(defineProps<IProps>(), {
 const emit = defineEmits<{
   'update:showWordResult': [value: boolean]
   complete: []
-  wrong: []
+  wrong: [reason?: 'typo' | 'dictation']
   play: [trigger: WordPlayTrigger]
 }>()
 
@@ -51,7 +51,7 @@ const typing = usePracticeWordTyping({
   getSettings: () => settingStore,
   setShowWordResult: value => emit('update:showWordResult', value),
   onComplete: () => emit('complete'),
-  onWrong: () => emit('wrong'),
+  onWrong: reason => emit('wrong', reason),
   onPlay: trigger => emit('play', trigger),
   onNotice: notice =>
     Toast.info($t(notice.type === 'delete-reinput' ? 'press_delete_reinput' : 'press_space_continue'), {

@@ -76,6 +76,11 @@ export interface SettingState {
   identifyMethod: IdentifyMethod
   _ignoreWatch: boolean //忽略监听，避免重复保存和上传
   ttsVoiceMap: { key: string; voice: string }[] // 浏览器 TTS 声色映射，key 为 OS+浏览器组合（如 mac+chrome）
+  ttsProvider: 'browser' | 'openai' // TTS 引擎：浏览器内置 / OpenAI 兼容接口
+  ttsApiUrl: string // 自定义 TTS 接口地址（如 https://xxx/v1/audio/speech）
+  ttsApiKey: string // 自定义 TTS Bearer Token（可选）
+  ttsModel: string // 自定义 TTS 模型名称（如 tts-1）
+  ttsVoice: string // 自定义 TTS 音色名称（如 en-US-AriaNeural）
   showEtymologyAndRelWords: boolean // 显示词源和相关词
   showWordRoots: boolean // 显示词根词缀拆解（说文解字风格）
   showCrossBookGroupBar: boolean // 在词卡释义下方显示「核心词族 · 同组词提醒栏」
@@ -152,9 +157,9 @@ export const getDefaultSettingState = (): SettingState => ({
   ignoreSymbol: true,
   practiceSentence: false,
   autoPlayFirstSentence: true,
-  fsrsEasyLimit: 1,
-  fsrsGoodLimit: 3,
-  fsrsHardLimit: 6,
+  fsrsEasyLimit: 0,
+  fsrsGoodLimit: 1,
+  fsrsHardLimit: 3,
 
   fsrsParameters: {
     request_retention: 0.9,
@@ -163,8 +168,8 @@ export const getDefaultSettingState = (): SettingState => ({
       0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629,
       1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542,
     ],
-    enable_fuzz: false,
-    enable_short_term: true,
+    enable_fuzz: true,
+    enable_short_term: false,
     learning_steps: ['1m', '10m'],
     relearning_steps: ['10m'],
   },
@@ -172,6 +177,11 @@ export const getDefaultSettingState = (): SettingState => ({
   identifyMethod: IdentifyMethod.SelfAssessment,
   _ignoreWatch: false,
   ttsVoiceMap: [],
+  ttsProvider: 'browser',
+  ttsApiUrl: '',
+  ttsApiKey: '',
+  ttsModel: 'tts-1',
+  ttsVoice: 'en-US-AriaNeural',
   showEtymologyAndRelWords: false,
   showWordRoots: true,
   showCrossBookGroupBar: true,

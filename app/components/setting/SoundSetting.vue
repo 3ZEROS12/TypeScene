@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Option, Select, Slider, Switch, VolumeIcon } from '@/base'
+import { BaseButton, BaseInput, Option, Select, Slider, Switch, Toast, VolumeIcon } from '@/base'
 import SettingItem from './SettingItem.vue'
 import SoundMasterControl from './SoundMasterControl.vue'
 import { useSettingStore } from '@/core/stores/setting.ts'
 import { ENV, SoundFileOptions } from '@/core/config/env.ts'
-import { getBrowserKey, getAudioFileUrl, usePlayAudio } from '@/core/hooks/sound.ts'
+import { getBrowserKey, getAudioFileUrl, usePlayAudio, useTTsPlayAudio } from '@/core/hooks/sound.ts'
 import {
   useSoundMasterSettings,
   SOUND_VOLUME_ITEMS,
@@ -13,6 +13,7 @@ import {
 } from '@/core/composables/useSoundMasterSettings.ts'
 
 const settingStore = useSettingStore()
+const ttsPlayAudio = useTTsPlayAudio()
 const {
   volumeExpanded,
   volumeIsUnified,
@@ -39,7 +40,7 @@ onMounted(() => {
     ttsVoiceList.value = speechSynthesis
       .getVoices()
       .filter(v => v.lang.startsWith('en'))
-      .sort((a, b) => (b.localService ? 0 : 1) - (a.localService ? 0 : 1))
+      .sort((a, b) => (a.localService ? 0 : 1) - (b.localService ? 0 : 1))
     ttsSelectKey.value++
   }
   load()
@@ -66,6 +67,8 @@ const currentTtsVoice = computed({
 
 const exampleText = 'How are you? I am fine, thank you. And you?'
 
+const previewTesting = ref(false)
+
 function previewTtsVoice(voiceName: string) {
   if (typeof speechSynthesis === 'undefined') return
   speechSynthesis.cancel()
@@ -75,7 +78,30 @@ function previewTtsVoice(voiceName: string) {
   msg.rate = settingStore.sentenceSoundSpeed
   const voice = ttsVoiceList.value.find(v => v.name === voiceName)
   if (voice) msg.voice = voice
+  msg.onerror = ev => {
+    const errCode = (ev as SpeechSynthesisErrorEvent)?.error
+    if (errCode === 'interrupted' || errCode === 'canceled') return
+    Toast.warning('当前浏览器无法合成该音色，请换选「本地」音色或改用自定义 TTS')
+  }
   speechSynthesis.speak(msg)
+}
+
+function previewCustomTts() {
+  if (!settingStore.ttsApiUrl.trim()) {
+    Toast.warning('请先填写自定义 TTS 接口地址（例如 https://.../v1/audio/speech）')
+    return
+  }
+  previewTesting.value = true
+  ttsPlayAudio(exampleText, {
+    volume: settingStore.sentenceSoundVolume / 100,
+    rate: settingStore.sentenceSoundSpeed,
+    onEnd: () => {
+      previewTesting.value = false
+    },
+  })
+  setTimeout(() => {
+    previewTesting.value = false
+  }, 4000)
 }
 </script>
 
@@ -147,30 +173,72 @@ function previewTtsVoice(voiceName: string) {
           </div>
         </SettingItem>
 
-        <SettingItem :title="$t('tts_voice_setting_title')" :desc="$t('tts_voice_setting_desc')">
-          <Select
-            :key="ttsSelectKey"
-            v-model="currentTtsVoice"
-            :placeholder="ttsVoiceList.length ? $t('tts_select_placeholder') : $t('tts_no_voice_available')"
-            class="w-72! max-w-full"
-          >
-            <Option v-for="voice in ttsVoiceList" :key="voice.name" :label="voice.name" :value="voice.name">
-              <div class="flex justify-between items-center w-full">
-                <span class="truncate">{{
-                  voice.name + `（${voice.localService ? $t('tts_local_voice') : $t('tts_network_voice')}）`
-                }}</span>
-                <VolumeIcon :time="100" @click="previewTtsVoice(voice.name)" />
-              </div>
-            </Option>
+        <SettingItem title="TTS 语音引擎" desc="例句与情景台词朗读引擎；浏览器在线音色若受限可切换为 OpenAI 兼容接口">
+          <Select v-model="settingStore.ttsProvider" class="w-64! max-w-full">
+            <Option label="浏览器内置 TTS（自动优先本地）" value="browser" />
+            <Option label="自定义 TTS（OpenAI 兼容）" value="openai" />
           </Select>
         </SettingItem>
 
-        <div class="setting-tts-note">
-          <span class="text-xs text-[var(--color-sub-text)]">{{ $t('tts_voice_preview_sentence') }}{{ exampleText }}</span>
-          <span v-if="!currentTtsVoice" class="text-xs text-orange-500">
-            {{ $t('tts_no_voice_warning') }}
-          </span>
-        </div>
+        <template v-if="settingStore.ttsProvider === 'openai'">
+          <SettingItem title="接口地址" desc="POST OpenAI 兼容 /v1/audio/speech 端点">
+            <BaseInput
+              v-model="settingStore.ttsApiUrl"
+              placeholder="https://api.example.com/v1/audio/speech"
+              class="w-72! max-w-full"
+            />
+          </SettingItem>
+
+          <SettingItem title="API Key（可选）" desc="自建 edge-tts 无鉴权可留空">
+            <BaseInput
+              v-model="settingStore.ttsApiKey"
+              type="password"
+              placeholder="sk-..."
+              class="w-72! max-w-full"
+            />
+          </SettingItem>
+
+          <SettingItem title="模型 / 音色" desc="分别对应 OpenAI TTS 请求体的 model 与 voice 字段">
+            <div class="flex gap-2 w-72! max-w-full">
+              <BaseInput v-model="settingStore.ttsModel" placeholder="tts-1" />
+              <BaseInput v-model="settingStore.ttsVoice" placeholder="en-US-AriaNeural" />
+            </div>
+          </SettingItem>
+
+          <div class="setting-tts-note">
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-xs text-[var(--color-sub-text)]">{{ $t('tts_voice_preview_sentence') }}{{ exampleText }}</span>
+              <BaseButton size="small" :loading="previewTesting" @click="previewCustomTts">试听测试</BaseButton>
+            </div>
+          </div>
+        </template>
+
+        <template v-else>
+          <SettingItem :title="$t('tts_voice_setting_title')" :desc="$t('tts_voice_setting_desc')">
+            <Select
+              :key="ttsSelectKey"
+              v-model="currentTtsVoice"
+              :placeholder="ttsVoiceList.length ? $t('tts_select_placeholder') : $t('tts_no_voice_available')"
+              class="w-72! max-w-full"
+            >
+              <Option v-for="voice in ttsVoiceList" :key="voice.name" :label="voice.name" :value="voice.name">
+                <div class="flex justify-between items-center w-full">
+                  <span class="truncate">{{
+                    voice.name + `（${voice.localService ? $t('tts_local_voice') : $t('tts_network_voice')}）`
+                  }}</span>
+                  <VolumeIcon :time="100" @click="previewTtsVoice(voice.name)" />
+                </div>
+              </Option>
+            </Select>
+          </SettingItem>
+
+          <div class="setting-tts-note">
+            <span class="text-xs text-[var(--color-sub-text)]">{{ $t('tts_voice_preview_sentence') }}{{ exampleText }}</span>
+            <span v-if="ttsVoiceList.length === 0" class="text-xs text-[var(--color-sub-text)]">
+              当前浏览器未检测到可用英文语音包，可安装系统英文语音或上方切换「自定义 TTS（OpenAI 兼容）」。
+            </span>
+          </div>
+        </template>
       </div>
     </section>
 

@@ -11,9 +11,9 @@ definePageMeta({ layout: 'empty' })
 
 useSeoMeta({
   title: `${APP_NAME} — 纸墨护眼英语学习工具`,
-  description: '纸墨护眼英语学习工具：说文构词 · 语境微注 · 情绪情景实战。',
+  description: 'TypeWords 深度重构版：重写墨墨同源 FSRS-6 记忆曲线与持久乱序 · 说文构词 · 语境微注 · 情绪情景实战，本地离线开箱即用。',
   ogTitle: `${APP_NAME} — 纸墨护眼英语学习工具`,
-  ogDescription: '纸墨护眼英语学习工具：说文构词 · 语境微注 · 情绪情景实战。',
+  ogDescription: 'TypeWords 深度重构版：重写墨墨同源 FSRS-6 记忆曲线与持久乱序 · 说文构词 · 语境微注 · 情绪情景实战，本地离线开箱即用。',
 })
 
 const LAST_ROUTE_STORAGE_KEY = 'typescene-last-route'
@@ -163,7 +163,7 @@ const modules = [
     path: '/words' as const,
     tag: 'WORDS',
     title: '单词练习',
-    desc: '说文构词 5,514 词根拆解、核心词族同组联动与间隔记忆曲线，含情绪表达词典。',
+    desc: '墨墨同源 FSRS-6 记忆曲线与持久乱序，搭配 5,514 词说文构词拆解、错词测试重练与情绪表达词典。',
   },
   {
     path: '/articles' as const,
@@ -225,7 +225,7 @@ const modules = [
           </span>
         </h1>
         <p class="hero-tagline">
-          纸墨护眼 · 说文构词 · 语境微注 · 情绪情景实战
+          墨墨同源 FSRS-6 记忆曲线 · 持久乱序 · 情绪情景实战 · 纸墨护眼
         </p>
       </div>
 

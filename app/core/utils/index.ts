@@ -223,6 +223,20 @@ export async function checkAndUpgradeSaveSetting(val: any) {
         updateLocalData = true
       }
 
+      //校准 FSRS-6 记忆曲线默认调度（按天复习 + 防雪崩抖动 + 收紧错误分级阈值）
+      if (version <= 23) {
+        if (state.fsrsParameters && typeof state.fsrsParameters === 'object') {
+          state.fsrsParameters.enable_short_term = false
+          state.fsrsParameters.enable_fuzz = true
+        }
+        if (state.fsrsEasyLimit === 1 && state.fsrsGoodLimit === 3 && state.fsrsHardLimit === 6) {
+          state.fsrsEasyLimit = 0
+          state.fsrsGoodLimit = 1
+          state.fsrsHardLimit = 3
+        }
+        updateLocalData = true
+      }
+
       // @ts-ignore
       delete state.shortcutKeyMap
       checkRiskKey(defaultState, state)
@@ -495,6 +509,45 @@ export function shuffle<T>(array: T[]): T[] {
     ;[result[i], result[j]] = [result[j], result[i]] // 交换元素
   }
   return result
+}
+
+export function createShuffleSeed(): number {
+  return Math.max(1, Math.floor(Math.random() * 0x7ffffffe) + 1)
+}
+
+function mulberry32(seed: number): () => number {
+  let a = (seed >>> 0) || 1
+  return function () {
+    a |= 0
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/**
+ * 基于固定种子的确定性 Fisher-Yates 洗牌：
+ * 不修改输入数组；相同序列与种子每次刷新都会得到完全一致的乱序结果。
+ */
+export function seededShuffle<T>(array: T[], seed: number): T[] {
+  const result = array.slice()
+  const rand = mulberry32(seed)
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[result[i], result[j]] = [result[j], result[i]]
+  }
+  return result
+}
+
+export function applyDictWordOrder<T>(
+  words: T[],
+  dict?: { wordOrderMode?: 'default' | 'shuffle'; shuffleSeed?: number }
+): T[] {
+  if (dict?.wordOrderMode === 'shuffle' && Number.isFinite(dict.shuffleSeed) && Number(dict.shuffleSeed) > 0) {
+    return seededShuffle(words, Number(dict.shuffleSeed))
+  }
+  return words.slice()
 }
 
 export type ShufflePracticeRange = {

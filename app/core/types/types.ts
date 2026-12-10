@@ -145,6 +145,8 @@ export interface Dict extends DictResource {
   cover?: string
   sync?: boolean
   userDictId?: number
+  wordOrderMode?: 'default' | 'shuffle'
+  shuffleSeed?: number
 }
 
 export interface ArticleItem {

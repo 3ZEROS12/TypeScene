@@ -88,6 +88,12 @@ const SCALAR_SETTING_RULES = {
   sceneAutoSpeak: { type: 'boolean' },
   sceneAllowProfane: { type: 'boolean' },
 
+  ttsProvider: { type: 'enum', values: ['browser', 'openai'] },
+  ttsApiUrl: { type: 'string', maxLength: 512 },
+  ttsApiKey: { type: 'string', maxLength: 512 },
+  ttsModel: { type: 'string', maxLength: 128 },
+  ttsVoice: { type: 'string', maxLength: 128 },
+
   keyboardSound: { type: 'boolean' },
   keyboardSoundVolume: { type: 'number', min: 0, max: 100 },
   keyboardSoundFile: {
@@ -541,6 +547,12 @@ function validateScalarSetting(rule, val, keyPath, issues) {
   if (rule.type === 'enum') {
     if (typeof val !== 'string' || !rule.values.includes(val)) {
       issues.errors.push(`${keyPath} 必须是 [${rule.values.join(' | ')}] 之一`)
+    }
+    return
+  }
+  if (rule.type === 'string') {
+    if (typeof val !== 'string' || (rule.maxLength !== undefined && val.length > rule.maxLength)) {
+      issues.errors.push(`${keyPath} 必须是长度不超过 ${rule.maxLength ?? 512} 的字符串`)
     }
     return
   }

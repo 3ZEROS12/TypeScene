@@ -1,5 +1,7 @@
+import { shallowReactive } from 'vue'
 import {
   _getDictDataByUrl,
+  applyDictWordOrder,
   checkAndUpgradeSaveDict,
   checkAndUpgradeSaveSetting,
   shakeCommonDict,
@@ -128,7 +130,15 @@ function applyDictData(store: ReturnType<typeof useBaseStore>, data: unknown) {
   store.setState(data as any)
   if (store.word.studyIndex >= 3) {
     if (!store.sdict.custom && !store.sdict.system && !store.sdict.words.length) {
-      _getDictDataByUrl(store.sdict).then(r => {
+      const targetDict = store.sdict
+      _getDictDataByUrl(targetDict).then(r => {
+        r.wordOrderMode = targetDict.wordOrderMode ?? 'default'
+        r.shuffleSeed = targetDict.shuffleSeed
+        r.words = shallowReactive(applyDictWordOrder(r.words, r))
+        r.lastLearnIndex = targetDict.lastLearnIndex
+        r.perDayStudyNumber = targetDict.perDayStudyNumber
+        r.complete = targetDict.complete
+        r.statistics = targetDict.statistics
         store.word.bookList[store.word.studyIndex] = r
       })
     }

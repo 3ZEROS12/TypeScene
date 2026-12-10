@@ -33,7 +33,7 @@ export interface PracticeWordTypingOptions {
   getSettings: () => PracticeTypingSettings
   setShowWordResult: (value: boolean) => void
   onComplete: () => void
-  onWrong: () => void
+  onWrong: (reason?: 'typo' | 'dictation') => void
   onPlay: (trigger: WordPlayTrigger) => void
   onNotice?: (notice: PracticeTypingNotice) => void
   playBeep: () => void
@@ -94,8 +94,8 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
     wrongClearTimer = null
   }
 
-  function typo(needPlay = true) {
-    options.onWrong()
+  function typo(needPlay = true, reason: 'typo' | 'dictation' = 'typo') {
+    options.onWrong(reason)
     if (needPlay) options.onPlay(WordPlayTrigger.Typo)
   }
 
@@ -204,7 +204,7 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
         } else {
           options.playBeep()
           options.setShowWordResult(true)
-          typo()
+          typo(true, 'dictation')
         }
         return
       }
@@ -217,7 +217,6 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
 
     if (options.getPracticeType() === WordPracticeType.Identify && !options.getShowWordResult()) {
       options.setShowWordResult(true)
-      typo(false)
     }
 
     if (wholeInputAttempt.value === null) wholeInputAttempt.value = !options.getIsWordMasked()
@@ -249,7 +248,7 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
       options.playKeyboardAudio()
     } else {
       options.playBeep()
-      typo()
+      typo(true, 'typo')
       wrong.value = letter
       if (wrongClearTimer) clearTimer(wrongClearTimer)
       const wordKey = options.getWord().word

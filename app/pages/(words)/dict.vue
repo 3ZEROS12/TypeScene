@@ -20,6 +20,7 @@ import BaseTable from '@/components/BaseTable.vue'
 import PracticeSettingDialog from '@/components/word/PracticeSettingDialog.vue'
 import WordItem from '@/components/word/WordItem.vue'
 import { flushStatToStore, usePracticeWordPersistence } from '@/core/composables/usePracticePersistence'
+import { useDataSyncPersistence } from '@/core/composables/useDataSyncPersistence'
 import { DICT_LIST, LIB_JS_URL, TourConfig } from '@/core/config/env.ts'
 import { getCurrentStudyWord } from '@/core/hooks/dict.ts'
 import { useBaseStore } from '@/core/stores/base.ts'
@@ -31,23 +32,28 @@ import type { Dict, Word } from '@/core/types/types.ts'
 import {
   _getDictDataByUrl,
   _nextTick,
+  applyDictWordOrder,
   convertToWord,
+  createShuffleSeed,
   ensureCustomDictCopy,
   isMobile,
+  isSameDictResource,
   loadJsLib,
   reverse,
+  seededShuffle,
   shuffle,
   useNav,
 } from '@/core/utils'
 import { fetchDictListJson } from '@/core/utils/dictList'
 import { getPracticeWordCacheLocal } from '@/core/utils/cache.ts'
 import saveAs from 'file-saver'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, shallowReactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 const runtimeStore = useRuntimeStore()
 const wordPersistence = usePracticeWordPersistence()
+const dataSync = useDataSyncPersistence()
 const base = useBaseStore()
 const router = useRouter()
 const route = useRoute()
@@ -306,9 +312,13 @@ onMounted(async () => {
         loading = true
         let dictList = await fetchDictListJson(DICT_LIST.WORD.ALL)
         let dict = await _getDictDataByUrl(runtimeStore.editDict)
+        const existingMeta = base.word.bookList.find(v => isSameDictResource(v, runtimeStore.editDict))
+        const orderMode = existingMeta?.wordOrderMode ?? runtimeStore.editDict.wordOrderMode ?? 'default'
+        const orderSeed = existingMeta?.shuffleSeed ?? runtimeStore.editDict.shuffleSeed
+        const orderedWords = shallowReactive(applyDictWordOrder(dict.words, { wordOrderMode: orderMode, shuffleSeed: orderSeed }))
         let r = dictList.find(v => [v.enName, v.id].includes(runtimeStore.editDict.id))
         if (r) {
-          runtimeStore.editDict.words = dict.words
+          runtimeStore.editDict.words = orderedWords
           runtimeStore.editDict.id = r.id
           runtimeStore.editDict.enName = r.enName
           runtimeStore.editDict.cover = r.cover
@@ -318,9 +328,25 @@ onMounted(async () => {
           runtimeStore.editDict.description = r.description
           runtimeStore.editDict.name = r.name
         } else {
+          dict.words = orderedWords
           runtimeStore.editDict = dict
         }
+        runtimeStore.editDict.wordOrderMode = orderMode
+        runtimeStore.editDict.shuffleSeed = orderSeed
         runtimeStore.editDict.length = dict.words.length
+      }
+      const existing = base.word.bookList.find(v => isSameDictResource(v, runtimeStore.editDict))
+      if (existing) {
+        runtimeStore.editDict.lastLearnIndex = Math.min(
+          Math.max(0, Number(existing.lastLearnIndex) || 0),
+          runtimeStore.editDict.length
+        )
+        runtimeStore.editDict.perDayStudyNumber = existing.perDayStudyNumber
+        runtimeStore.editDict.complete = existing.complete
+        runtimeStore.editDict.userDictId = existing.userDictId
+        runtimeStore.editDict.statistics = existing.statistics
+        runtimeStore.editDict.wordOrderMode = existing.wordOrderMode ?? runtimeStore.editDict.wordOrderMode ?? 'default'
+        runtimeStore.editDict.shuffleSeed = existing.shuffleSeed ?? runtimeStore.editDict.shuffleSeed
       }
       loading = false
     }
@@ -355,8 +381,6 @@ const { nav } = useNav()
 
 //todo 可以和首页合并
 async function startPractice(query = {}) {
-  // debugger
-  //这里重置一下，因为下面切换词典后，导致学习进度为0，而切换前的模式有可能需要有进度才可以用
   if (![WordPracticeMode.Free, WordPracticeMode.System].includes(settingStore.wordPracticeMode)) {
     settingStore.wordPracticeMode = WordPracticeMode.System
   }
@@ -366,7 +390,7 @@ async function startPractice(query = {}) {
     flushStatToStore((cache as any)?.statStoreData)
     await wordPersistence.clear()
   }
-  await base.changeDict(runtimeStore.editDict)
+  await base.changeDict(runtimeStore.editDict, { syncProgress: true })
   let currentStudy = getCurrentStudyWord()
   nav('practice-words/' + store.sdict.id, query, { taskWords: currentStudy })
 }
@@ -381,7 +405,6 @@ async function addMyStudyList() {
 
 async function startTest() {
   loading = true
-  //这里重置一下，因为下面切换词典后，导致学习进度为0，而切换前的模式有可能需要有进度才可以用
   if (![WordPracticeMode.Free, WordPracticeMode.System].includes(settingStore.wordPracticeMode)) {
     settingStore.wordPracticeMode = WordPracticeMode.System
   }
@@ -518,13 +541,17 @@ function getLocalList({ pageNo, pageSize, searchKey }) {
 }
 
 async function requestList({ pageNo, pageSize, searchKey }) {
+  if (!dict?.id) {
+    return { list: [], total: 0 }
+  }
   if (!dict.custom && !dict.system) {
     // 非自定义词典，直接请求json
 
     //如果没数据则请求
     if (!allList.length) {
       let r = await _getDictDataByUrl(dict)
-      allList = r.words
+      const existingMeta = base.word.bookList.find(v => isSameDictResource(v, dict))
+      allList = shallowReactive(applyDictWordOrder(r.words, existingMeta ?? dict))
     }
     return getLocalList({ pageNo, pageSize, searchKey })
   } else {
@@ -534,11 +561,48 @@ async function requestList({ pageNo, pageSize, searchKey }) {
   }
 }
 
-function onSort(type: Sort, pageNo: number, pageSize: number) {
+async function toggleDictOrderMode(mode: 'default' | 'shuffle', forceNewSeed: boolean = false) {
+  const nextSeed =
+    mode === 'shuffle'
+      ? forceNewSeed || !Number.isFinite(runtimeStore.editDict.shuffleSeed)
+        ? createShuffleSeed()
+        : runtimeStore.editDict.shuffleSeed
+      : runtimeStore.editDict.shuffleSeed
+
+  runtimeStore.editDict.wordOrderMode = mode
+  if (nextSeed !== undefined) runtimeStore.editDict.shuffleSeed = nextSeed
+
+  if (!runtimeStore.editDict.custom && !runtimeStore.editDict.system) {
+    const raw = await _getDictDataByUrl(runtimeStore.editDict)
+    allList = shallowReactive(applyDictWordOrder(raw.words, { wordOrderMode: mode, shuffleSeed: nextSeed }))
+  } else if (mode === 'shuffle' && nextSeed !== undefined) {
+    allList = shallowReactive(seededShuffle(allList, nextSeed))
+  }
+  runtimeStore.editDict.words = allList
+
+  const existing = base.word.bookList.find(v => isSameDictResource(v, runtimeStore.editDict))
+  if (existing) {
+    existing.wordOrderMode = mode
+    if (nextSeed !== undefined) existing.shuffleSeed = nextSeed
+    if (isSameDictResource(base.sdict, runtimeStore.editDict)) {
+      existing.words = allList
+      await wordPersistence.clear()
+    }
+  }
+  await dataSync.saveDictState()
+  tableRef.value?.getData()
+  Toast.success(mode === 'shuffle' ? '已切换为持久乱序' : '已切回词书原顺序')
+}
+
+async function onSort(type: Sort, pageNo: number, pageSize: number) {
+  if (type === Sort.randomAll) {
+    await toggleDictOrderMode('shuffle', true)
+    return
+  }
   let fun = reverse
   if ([Sort.reverse, Sort.reverseAll].includes(type)) {
     fun = reverse
-  } else if ([Sort.random, Sort.randomAll].includes(type)) {
+  } else if ([Sort.random].includes(type)) {
     fun = shuffle
   }
   allList = allList
@@ -561,7 +625,35 @@ defineRender(() => {
           <div class="dict-header flex justify-between items-center relative">
             <BackIcon class="dict-back z-2" />
             <div class="dict-title absolute page-title text-align-center w-full">{runtimeStore.editDict.name}</div>
-            <div class="dict-actions flex">
+            <div class="dict-actions flex items-center flex-wrap gap-2">
+              {!runtimeStore.editDict.custom && !runtimeStore.editDict.system && (
+                <div class="inline-flex items-center rounded border border-solid border-[var(--color-line)] bg-[var(--color-second)]/45 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    class={`px-2 py-1 rounded border-0 cursor-pointer ${runtimeStore.editDict.wordOrderMode !== 'shuffle' ? 'bg-[var(--bg-card-primary)] text-[var(--color-main)] font-semibold' : 'bg-transparent text-[var(--color-sub-text)]'}`}
+                    onClick={() => runtimeStore.editDict.wordOrderMode === 'shuffle' && toggleDictOrderMode('default')}
+                  >
+                    顺序
+                  </button>
+                  <button
+                    type="button"
+                    class={`px-2 py-1 rounded border-0 cursor-pointer ${runtimeStore.editDict.wordOrderMode === 'shuffle' ? 'bg-[var(--bg-card-primary)] text-[var(--color-link)] font-semibold' : 'bg-transparent text-[var(--color-sub-text)]'}`}
+                    onClick={() => runtimeStore.editDict.wordOrderMode !== 'shuffle' && toggleDictOrderMode('shuffle')}
+                  >
+                    持久乱序
+                  </button>
+                  {runtimeStore.editDict.wordOrderMode === 'shuffle' && (
+                    <button
+                      type="button"
+                      title="使用新随机种子重新洗牌"
+                      class="px-1.5 py-1 rounded border-0 bg-transparent text-[var(--color-link)] cursor-pointer"
+                      onClick={() => toggleDictOrderMode('shuffle', true)}
+                    >
+                      重洗
+                    </button>
+                  )}
+                </div>
+              )}
               {runtimeStore.editDict.custom ? (
                 <BaseButton loading={studyLoading || loading} type="info" onClick={() => (isEdit = true)}>
                   {$t('edit')}

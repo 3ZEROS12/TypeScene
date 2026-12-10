@@ -78,6 +78,8 @@ export function getDefaultDict(val: Partial<Dict> = {}): Dict {
     update: false,
     cover: '',
     sync: false,
+    wordOrderMode: 'default',
+    shuffleSeed: undefined,
 
     ...val,
     words: shallowReactive(val.words ?? []),

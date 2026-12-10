@@ -4,6 +4,7 @@ import { useBaseStore } from '../stores/base.ts'
 import { useSettingStore } from '../stores/setting.ts'
 import { _getDictDataByUrl, cloneDeep, isDictIdMatch, shuffle } from '../utils'
 import { fetchDictListJson } from '../utils/dictList'
+import { sortDueReviewWordsByRisk } from './fsrs.ts'
 import { computed, onMounted, watch } from 'vue'
 import { DICT_LIST, DictId } from '../config/env.ts'
 import { useRuntimeStore } from '../stores/runtime.ts'
@@ -179,32 +180,28 @@ export function getCurrentStudyWord(): TaskWords {
       const totalNeed = perDay * (isEnd ? reviewRatio || 1 : reviewRatio)
       const now = dayjs()
       let waitRemoveFromFsrsData = []
-      //取 due 到期的单词
-      let reviewWordStrList = Object.entries(store.fsrsData)
-        .filter(([word, card]) => {
-          //1、这里的due字段被json序列化之后又恢复是字符串了，所以要用dayjs比较
-          //2、要在当前学习这本词典里面
-          //3、不在新词里面
-          //4、到自然日就算到期
-          // console.log(`单词：${word},到期时间：${dayjs(card.due).format('YYYY-MM-DD HH:mm:ss')}`)
-          let isMastered = ignoreSet.has(word)
-          if (isMastered) {
-            waitRemoveFromFsrsData.push(word)
-          }
-          return (
-            !isMastered &&
-            dayjs(card.due).isSameOrBefore(now, 'day') &&
-            wordMap.has(word) &&
-            !data.new.find(v => v.word === word)
-          )
-        })
-        .sort((a, b) => dayjs(a[1].due).valueOf() - dayjs(b[1].due).valueOf())
-        .map(([word]) => word)
+      //取 due 到期的单词，按此刻遗忘风险（提取概率 R 升序）优先队列排序
+      const dueEntries = Object.entries(store.fsrsData).filter(([word, card]) => {
+        //1、这里的due字段被json序列化之后又恢复是字符串了，所以要用dayjs比较
+        //2、要在当前学习这本词典里面
+        //3、不在新词里面
+        //4、到自然日就算到期
+        const isMastered = ignoreSet.has(word)
+        if (isMastered) {
+          waitRemoveFromFsrsData.push(word)
+        }
+        return (
+          !isMastered &&
+          dayjs(card.due).isSameOrBefore(now, 'day') &&
+          wordMap.has(word) &&
+          !data.new.find(v => v.word === word)
+        )
+      })
+      const reviewWordStrList = sortDueReviewWordsByRisk(dueEntries, settingStore.fsrsParameters, now.toDate())
 
       waitRemoveFromFsrsData.map(word => {
         delete store.fsrsData[word]
       })
-      // console.log('fsrs 里 due 到期单词', reviewWordStrList)
 
       data.review = shuffle(
         reviewWordStrList

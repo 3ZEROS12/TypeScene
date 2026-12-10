@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { createEmptyCard, Rating, type Grade } from 'ts-fsrs'
+import { createEmptyCard, Rating, State, type Grade } from 'ts-fsrs'
 import { useBaseStore } from '@/core/stores/base.ts'
 import { usePracticeStore } from '@/core/stores/practice.ts'
 import { useSettingStore } from '@/core/stores/setting.ts'
@@ -202,8 +202,34 @@ export function usePracticeWordSession(options: PracticeWordSessionOptions) {
   }
 
   function onWordKnow() {
-    options.getPracticeData().ratingMap[currentWord.value.word] = Rating.Good
+    const wordKey = currentWord.value.word
+    if (wordKey) {
+      const data = options.getPracticeData()
+      data.ratingMap[wordKey] = Rating.Good
+      data.wrongTimesMap[wordKey] = data.wrongTimesMap[wordKey] ?? 0
+    }
     resolveIdentifyCorrect()
+  }
+
+  /** 自测「模糊 / 有印象」：记为 Hard，不加入错词本，保留在后续默写阶段继续巩固。 */
+  function onWordFuzzy() {
+    const wordKey = currentWord.value.word
+    if (!wordKey) return
+    const data = options.getPracticeData()
+    data.ratingMap[wordKey] = Rating.Hard
+    data.wrongTimesMap[wordKey] = data.wrongTimesMap[wordKey] ?? 0
+    const excludeIndex = data.excludeWords.findIndex(key => key === wordKey)
+    if (excludeIndex >= 0) data.excludeWords.splice(excludeIndex, 1)
+    options.scheduleSave()
+  }
+
+  /** 自测「不认识 / 忘记」：记为 Again 并走错词回炉逻辑。 */
+  function onWordUnknown() {
+    const wordKey = currentWord.value.word
+    if (wordKey) {
+      options.getPracticeData().ratingMap[wordKey] = Rating.Again
+    }
+    onTypeWrong()
   }
 
   function toggleWordSimpleForCurrent() {
@@ -245,7 +271,8 @@ export function usePracticeWordSession(options: PracticeWordSessionOptions) {
     data.wrongWords = cloneDeep(result.unknown)
     result.unknown.forEach(word => {
       addWrongWordKey(data.allWrongWords, word.word)
-      data.wrongTimesMap[word.word] = Rating.Good
+      data.ratingMap[word.word] = Rating.Again
+      data.wrongTimesMap[word.word] = Math.max(data.wrongTimesMap[word.word] ?? 0, 1)
     })
     nav.completeCurrentList()
   }
@@ -274,21 +301,33 @@ export function usePracticeWordSession(options: PracticeWordSessionOptions) {
     reconcilePracticeTimer()
     flushStatToStore(statStore.$state)
 
-    for (const [word, wrongTimes] of Object.entries(data.wrongTimesMap)) {
-      const rating = data.ratingMap[word] ?? getGradeByWrongTimes(wrongTimes)
+    const settledWords = new Set([...Object.keys(data.wrongTimesMap), ...Object.keys(data.ratingMap)])
+    for (const word of settledWords) {
+      if (!word || store.knownWordsSet.has(word.toLowerCase()) || store.knownWordsSet.has(word)) {
+        continue
+      }
+      const existingCard = store.fsrsData[word]
+      const isNewCard = !existingCard || existingCard.state === State.New
+      const wrongTimes = data.wrongTimesMap[word]
+      const rating = data.ratingMap[word] ?? getGradeByWrongTimes(wrongTimes, { isNewCard })
       const grade: Grade = rating === Rating.Manual ? Rating.Good : rating
-      const card = store.fsrsData[word] ?? createEmptyCard()
+      const card = existingCard ?? createEmptyCard()
       store.fsrsData[word] = nextCard(card, grade)
     }
   }
 
-  function createRepeatTask(): TaskWords {
+  function createRepeatTask(wasComplete: boolean = false): TaskWords {
     const taskWords = cloneDeep(options.getTaskWords())
     const ignoreSet = [store.allIgnoreWordsSet, store.knownWordsSet][settingStore.ignoreSimpleWord ? 0 : 1]
     if (getPracticeMode() === WordPracticeMode.Shuffle) {
       taskWords.review = shuffle(taskWords.review.filter(word => !ignoreSet.has(word.word)))
     } else {
-      store.sdict.lastLearnIndex -= statStore.newWordNumber
+      if (wasComplete) {
+        store.sdict.lastLearnIndex = Math.max(0, store.sdict.lastLearnIndex - statStore.newWordNumber)
+        if (store.sdict.lastLearnIndex < store.sdict.length) {
+          store.sdict.complete = false
+        }
+      }
       taskWords.new = taskWords.new.filter(word => !ignoreSet.has(word.word))
       taskWords.review = taskWords.review.filter(word => !ignoreSet.has(word.word))
     }
@@ -335,6 +374,8 @@ export function usePracticeWordSession(options: PracticeWordSessionOptions) {
     initializeTask,
     onTypeWrong,
     onWordKnow,
+    onWordFuzzy,
+    onWordUnknown,
     onWordMastered,
     toggleWordSimpleForCurrent,
     skip,

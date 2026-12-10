@@ -30,6 +30,7 @@ const props = withDefaults(defineProps<IProps>(), {
 
 const emit = defineEmits<{
   know: []
+  fuzzy: []
   mastered: []
   unknown: []
   correct: []
@@ -45,6 +46,10 @@ let selectIndex = $ref(-1)
 
 function know() {
   emit('know')
+}
+
+function fuzzy() {
+  emit('fuzzy')
 }
 
 function mastered() {
@@ -70,6 +75,7 @@ function select(e: KeyboardEvent | MouseEvent, index: number) {
 
 useEvents([
   [ShortcutKey.KnowWord, know],
+  [ShortcutKey.FuzzyWord, fuzzy],
   [ShortcutKey.UnknownWord, unknown],
   [ShortcutKey.MasteredWord, mastered],
 ])
@@ -109,53 +115,64 @@ const text = $computed(() => {
     />
   </div>
 
-  <div class="mt-4 flex gap-2 relative w-full center">
-    <Tooltip>
-      <IconFluentQuestionCircle20Regular class="absolute left-0 bottom-0 opacity-50" width="24" />
-      <template #reference>
-        <div class="p-1">
-          <ul class="pl-4 my-0">
-            <li>直接拼写：直接输入单词；开始输入后，该词会自动标记为 <span class="font-bold">“不认识”</span></li>
-            <li>
-              快速标记：{{
-                `${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.KnowWord]}/${settingStore.shortcutKeyMap[ShortcutKey.UnknownWord]}/${settingStore.shortcutKeyMap[ShortcutKey.MasteredWord]})`
-              }}
-              分别标记为“我认识 / 不认识 / 已掌握
-            </li>
-            <li>
-              选择答案：按{{
-                `${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseA]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseB]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseC]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseD]})`
-              }}，或点击 A～D
-            </li>
-            <li>批量标记：点击右侧按钮，可一次标记多个单词</li>
-          </ul>
-          <div class="opacity-50 flex items-center">
-            <span>提示：快捷键可在设置中修改</span>
+  <div class="mt-4 flex items-center justify-between gap-3 w-full flex-wrap">
+    <div class="flex items-center shrink-0">
+      <Tooltip>
+        <IconFluentQuestionCircle20Regular class="opacity-50 cursor-pointer" width="24" />
+        <template #reference>
+          <div class="p-1">
+            <ul class="pl-4 my-0">
+              <li>直接拼写：直接输入单词；开始输入后，该词会自动标记为 <span class="font-bold">“不认识”</span></li>
+              <li>
+                快速标记：{{
+                  `${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.KnowWord]}/${settingStore.shortcutKeyMap[ShortcutKey.FuzzyWord]}/${settingStore.shortcutKeyMap[ShortcutKey.UnknownWord]}/${settingStore.shortcutKeyMap[ShortcutKey.MasteredWord]})`
+                }}
+                分别标记为“我认识 / 模糊 / 不认识 / 已掌握”
+              </li>
+              <li>
+                选择答案：按{{
+                  `${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseA]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseB]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseC]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseD]})`
+                }}，或点击 A～D
+              </li>
+              <li>批量标记：点击右侧按钮，可一次标记多个单词</li>
+            </ul>
+            <div class="opacity-50 flex items-center">
+              <span>提示：快捷键可在设置中修改</span>
+            </div>
           </div>
-        </div>
-      </template>
-    </Tooltip>
+        </template>
+      </Tooltip>
+    </div>
 
-    <BaseButton
-      :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.KnowWord]})`"
-      size="large"
-      @click="know"
-      >{{ $t('i_know') }}
-    </BaseButton>
-    <BaseButton
-      :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.UnknownWord]})`"
-      size="large"
-      @click="unknown"
-      >{{ $t('i_dont_know') }}
-    </BaseButton>
-    <BaseButton
-      :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.MasteredWord]})`"
-      size="large"
-      @click="mastered"
-      >已掌握
-    </BaseButton>
+    <div class="flex items-center justify-center gap-2 flex-wrap flex-1 min-w-0">
+      <BaseButton
+        :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.KnowWord]})`"
+        size="large"
+        @click="know"
+        >{{ $t('i_know') }}
+      </BaseButton>
+      <BaseButton
+        class="fuzzy-btn"
+        :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.FuzzyWord]})`"
+        size="large"
+        @click="fuzzy"
+        >模糊
+      </BaseButton>
+      <BaseButton
+        :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.UnknownWord]})`"
+        size="large"
+        @click="unknown"
+        >{{ $t('i_dont_know') }}
+      </BaseButton>
+      <BaseButton
+        :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.MasteredWord]})`"
+        size="large"
+        @click="mastered"
+        >已掌握
+      </BaseButton>
+    </div>
 
-    <div class="flex gap-2 center absolute! right-0">
+    <div class="flex gap-2 items-center shrink-0">
       <Tooltip :title="`${settingStore.showWordQuestion ? '关闭' : '开启'}答案选项`">
         <Switch type="info" v-model="settingStore.showWordQuestion" />
       </Tooltip>
@@ -210,5 +227,8 @@ const text = $computed(() => {
 .question-wrong {
   background: color-mix(in srgb, red 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, red 25%, transparent);
+}
+.fuzzy-btn:hover {
+  border-color: color-mix(in srgb, #b45309 45%, var(--color-line));
 }
 </style>

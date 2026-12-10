@@ -16,7 +16,7 @@ import { useBaseStore } from '@/core/stores/base.ts'
 import ClickableEnglishText from '@/components/word/ClickableEnglishText.vue'
 import ClickableWord from '@/components/word/ClickableWord.vue'
 import WordRootCard from '@/components/word/WordRootCard.vue'
-import { Toast, VolumeIcon } from '@/base'
+import { VolumeIcon } from '@/base'
 import { useI18n } from 'vue-i18n'
 import TranslationList from '@/components/word/TranslationList.vue'
 import TypingSentence from '~/components/practice-sentences/TypingSentence.vue'
@@ -24,16 +24,14 @@ import type { PracticeViewState } from '@/core/composables/practice-words/practi
 import { useEventsByWatch } from '@/core/utils/eventBus.ts'
 import { SENTENCE_PLAY_SHORTCUT_KEYS, ShortcutKey } from '@/core'
 import { WordPracticeType } from '@/core/types/enum.ts'
-import { computed } from 'vue'
-import { watch } from 'vue'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { matchesTargetWordForm, splitEnglishText } from '@/core/utils/wordLookup.ts'
 import {
   ensureWordRootsIndex,
   isWordRootsLoaded,
   peekWordRoot,
 } from '@/core/utils/wordRoots.ts'
-import { useRouter } from 'vue-router'
-import { getBrowserKey, useTTsPlayAudio } from '@/core/hooks/sound.ts'
+import { useTTsPlayAudio } from '@/core/hooks/sound.ts'
 
 const { t: $t } = useI18n()
 
@@ -53,10 +51,8 @@ const emit = defineEmits<{
 
 const settingStore = useSettingStore()
 const baseStore = useBaseStore()
-const router = useRouter()
 const ttsPlayAudio = useTTsPlayAudio()
 let highlightedSentenceIndex = $ref(-1)
-let ttsVoiceHintShown = false
 const showDetails = computed(
   () =>
     props.effective.revealAll ||
@@ -119,25 +115,6 @@ function noticePlaySentence(index: number) {
 }
 
 function playTtsWithGuide(text: string, onEnd?: () => void) {
-  if (!ttsVoiceHintShown) {
-    const hasVoice = settingStore.ttsVoiceMap?.some(v => v.key === getBrowserKey() && v.voice)
-    if (!hasVoice) {
-      ttsVoiceHintShown = true
-      const ins = Toast.warning(
-        '例句默认使用浏览器内置 TTS 发音，若无声请前往「设置 → 音效设置 → TTS 声色」选择可用声色',
-        {
-          duration: 10000,
-          action: {
-            text: '设置',
-            onClick: () => {
-              router.push('/setting?index=4')
-              ins.close()
-            },
-          },
-        }
-      )
-    }
-  }
   ttsPlayAudio(text, {
     onEnd,
     volume: settingStore.sentenceSoundVolume / 100,
@@ -174,8 +151,11 @@ function advanceRootHint() {
 }
 
 function onCompleteSentence(text: string) {
-  //简单比对，句子里面是否有当前单词，没有则为错
-  if (!text.includes(props.word.word)) emit('wrong')
+  const target = props.word.word.trim()
+  const matched = /\s/.test(target)
+    ? text.toLowerCase().includes(target.toLowerCase())
+    : splitEnglishText(text).some(token => token.isWord && matchesTargetWordForm(token.text, target))
+  if (!matched) emit('wrong')
   if (activeSentenceIndex < props.word.sentences.length - 1) {
     activeSentenceIndex++
   } else {

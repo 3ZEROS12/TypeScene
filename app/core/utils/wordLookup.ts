@@ -108,9 +108,35 @@ const IRREGULAR_FORMS: Record<string, string> = {
   knives: 'knife',
   halves: 'half',
   selves: 'self',
+  was: 'be',
+  were: 'be',
+  been: 'be',
+  am: 'be',
+  is: 'be',
+  are: 'be',
+  has: 'have',
+  had: 'have',
+  does: 'do',
+  did: 'do',
+  done: 'do',
+  got: 'get',
+  gotten: 'get',
+  became: 'become',
+  heard: 'hear',
+  better: 'good',
+  best: 'good',
+  worse: 'bad',
+  worst: 'bad',
+  further: 'far',
+  furthest: 'far',
+  farther: 'far',
+  farthest: 'far',
+  elder: 'old',
+  eldest: 'old',
+  geese: 'goose',
 }
 
-const DOUBLED_CONSONANT_RE = /(bb|dd|gg|ll|mm|nn|pp|rr|tt)$/
+const DOUBLED_CONSONANT_RE = /(bb|dd|ff|gg|ll|mm|nn|pp|rr|ss|tt|zz)$/
 
 export function stripWordPunctuation(word: string): string {
   return word.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '')
@@ -167,6 +193,7 @@ export function normalizeWordForLookup(raw: string): string[] {
     const base = lower.slice(0, -3)
     push(base)
     push(`${base}e`)
+    if (base.endsWith('y') && base.length >= 2) push(`${base.slice(0, -1)}ie`)
     if (DOUBLED_CONSONANT_RE.test(base)) push(base.slice(0, -1))
   }
   if ((lower.endsWith('er') || lower.endsWith('est')) && lower.length > 4) {
@@ -440,14 +467,27 @@ export function getWordRegexes(word: string): RegExp[] {
   return Array.from(new Set(patterns)).map(pattern => new RegExp(pattern, 'gi'))
 }
 
+const SHORT_CVC_RE = /^[bcdfghjklmnpqrstvwxz][aeiou][bcdfghjklmnpqrstvz]$/
+
+/** 判断单个英文 token 是否匹配目标单词或其常见屈折/不规则变形 */
+export function matchesTargetWordForm(token: string, targetWord: string): boolean {
+  const target = stripWordPunctuation(targetWord.trim()).toLowerCase()
+  if (!target || /\s/.test(target)) return false
+
+  const rawToken = token.trim().replace(/(?:'s|’s|'|’)$/i, '')
+  const cleanToken = stripWordPunctuation(rawToken).toLowerCase()
+  if (!cleanToken) return false
+  if (cleanToken === target) return true
+  if (SHORT_CVC_RE.test(target) && (cleanToken === `${target}er` || cleanToken === `${target}est`)) {
+    return false
+  }
+
+  return normalizeWordForLookup(cleanToken).includes(target)
+}
+
 /** 判断单个 token 是否为目标单词（含常见变形），逻辑与 SentenceHightLightWord 一致 */
 export function isHighlightToken(token: string, highlightWord: string): boolean {
-  if (!highlightWord.trim()) return false
-  const regexes = getWordRegexes(highlightWord)
-  return regexes.some(regex => {
-    regex.lastIndex = 0
-    return regex.test(token)
-  })
+  return matchesTargetWordForm(token, highlightWord)
 }
 
 /** 生成与 SentenceHightLightWord 相同的高亮 HTML */
@@ -461,7 +501,11 @@ export function buildHighlightedHtml(
   const classNames = [options.highLight !== false ? 'highlight-word' : '', options.dictation ? 'word-shadow' : '']
     .filter(Boolean)
     .join(' ')
-  const wrap = (match: string) => `<span class="${classNames}">${match}</span>`
-
-  return getWordRegexes(highlightWord).reduce((result, regex) => result.replace(regex, wrap), text)
+  return splitEnglishText(text)
+    .map(token =>
+      token.isWord && matchesTargetWordForm(token.text, highlightWord)
+        ? `<span class="${classNames}">${token.text}</span>`
+        : token.text
+    )
+    .join('')
 }

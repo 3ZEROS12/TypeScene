@@ -19,18 +19,21 @@ import {
   _getAccomplishDate,
   _getDictDataByUrl,
   _nextTick,
+  applyDictWordOrder,
+  createShuffleSeed,
   debounce,
   getShufflePracticeWords,
   isMobile,
   loadJsLib,
   msToHourMinute,
+  seededShuffle,
   type ShufflePracticeSetting,
   total,
   useNav,
 } from '@/core/utils'
 import { fetchDictListJson, useDictListJson } from '@/core/utils/dictList'
 import type { DictResource, Statistics } from '@/core/types/types.ts'
-import { onMounted, onUnmounted, watch } from 'vue'
+import { onMounted, onUnmounted, shallowReactive, watch } from 'vue'
 import { useRuntimeStore } from '@/core/stores/runtime.ts'
 import Book from '@/components/Book.vue'
 import { getDefaultDict } from '@/core/types/func.ts'
@@ -218,7 +221,8 @@ async function init() {
       let dict = await _getDictDataByUrl(store.sdict)
       let r = dictList.find(v => [v.enName, v.id].includes(store.sdict.id))
       if (r) {
-        store.word.bookList[studyIndex].words = dict.words
+        const existingBook = store.word.bookList[studyIndex]
+        store.word.bookList[studyIndex].words = shallowReactive(applyDictWordOrder(dict.words, existingBook))
         store.word.bookList[studyIndex].id = r.id
         store.word.bookList[studyIndex].enName = r.enName
         store.word.bookList[studyIndex].cover = r.cover
@@ -228,6 +232,9 @@ async function init() {
         store.word.bookList[studyIndex].description = r.description
         store.word.bookList[studyIndex].name = r.name
       } else {
+        dict.wordOrderMode = store.sdict.wordOrderMode ?? 'default'
+        dict.shuffleSeed = store.sdict.shuffleSeed
+        dict.words = shallowReactive(applyDictWordOrder(dict.words, dict))
         store.word.bookList[studyIndex] = dict
       }
       store.word.bookList[studyIndex].length = dict.words.length
@@ -480,7 +487,7 @@ function check(cb: Function) {
 
 async function savePracticeSetting() {
   await resetCacheData()
-  await store.changeDict(runtimeStore.editDict)
+  await store.changeDict(runtimeStore.editDict, { syncProgress: true })
   refreshStudyTask()
   Toast.success('修改成功')
 }
@@ -491,23 +498,52 @@ async function onShufflePracticeSettingOk(setting: ShufflePracticeSetting) {
   settingStore.wordPracticeMode = editingWordPracticeMode
 
   const result = getShufflePracticeWords(store.sdict.words, setting, store.getIgnoreWordsSet())
-  practiceData.taskWords.review = result.words
   nav(
     WordPracticeModeUrlMap[editingWordPracticeMode] + '/' + store.sdict.id,
     {},
     {
       ...practiceData,
+      taskWords: {
+        ...practiceData.taskWords,
+        review: result.words,
+      },
       total: result.words.length,
       shuffleRange: result.range,
     }
   )
 }
 
+async function applyWordOrder(mode: 'default' | 'shuffle', forceNewSeed: boolean = false) {
+  const dict = store.sdict
+  if (!dict?.id) return
+  const nextSeed =
+    mode === 'shuffle'
+      ? forceNewSeed || !Number.isFinite(dict.shuffleSeed)
+        ? createShuffleSeed()
+        : dict.shuffleSeed
+      : dict.shuffleSeed
+
+  dict.wordOrderMode = mode
+  if (nextSeed !== undefined) dict.shuffleSeed = nextSeed
+
+  if (!dict.custom && !dict.system) {
+    const raw = await _getDictDataByUrl(dict)
+    dict.words = shallowReactive(applyDictWordOrder(raw.words, { wordOrderMode: mode, shuffleSeed: nextSeed }))
+  } else if (mode === 'shuffle' && nextSeed !== undefined) {
+    dict.words = shallowReactive(seededShuffle(dict.words, nextSeed))
+  }
+
+  await resetCacheData()
+  refreshStudyTask()
+  await dataSync.saveDictState()
+  Toast.success(mode === 'shuffle' ? '已切换为持久乱序（刷新和隔天不会还原）' : '已切回词书原顺序')
+}
+
 async function saveLastPracticeIndex(e) {
   runtimeStore.editDict.lastLearnIndex = e
   showChangeLastPracticeIndexDialog = false
   await resetCacheData()
-  await store.changeDict(runtimeStore.editDict)
+  await store.changeDict(runtimeStore.editDict, { syncProgress: true })
   refreshStudyTask()
   Toast.success('修改成功')
 }
@@ -582,6 +618,44 @@ onUnmounted(() => {
                 </div>
               </BaseButton>
             </PopConfirm>
+            <div
+              v-if="store.sdict.id"
+              class="inline-flex items-center rounded border border-solid border-[var(--color-line)] bg-[var(--color-second)]/45 p-0.5 text-xs"
+            >
+              <button
+                type="button"
+                class="px-2 py-1 rounded border-0 cursor-pointer transition-colors"
+                :class="
+                  store.sdict.wordOrderMode !== 'shuffle'
+                    ? 'bg-[var(--bg-card-primary)] text-[var(--color-main)] font-semibold'
+                    : 'bg-transparent text-[var(--color-sub-text)]'
+                "
+                @click="store.sdict.wordOrderMode === 'shuffle' && applyWordOrder('default')"
+              >
+                顺序
+              </button>
+              <button
+                type="button"
+                class="px-2 py-1 rounded border-0 cursor-pointer transition-colors"
+                :class="
+                  store.sdict.wordOrderMode === 'shuffle'
+                    ? 'bg-[var(--bg-card-primary)] text-[var(--color-link)] font-semibold'
+                    : 'bg-transparent text-[var(--color-sub-text)]'
+                "
+                @click="store.sdict.wordOrderMode !== 'shuffle' && applyWordOrder('shuffle')"
+              >
+                持久乱序
+              </button>
+              <button
+                v-if="store.sdict.wordOrderMode === 'shuffle'"
+                type="button"
+                title="使用新随机种子重新洗牌"
+                class="px-1.5 py-1 rounded border-0 bg-transparent text-[var(--color-link)] cursor-pointer center"
+                @click="applyWordOrder('shuffle', true)"
+              >
+                <IconFluentArrowShuffle16Regular class="text-sm" />
+              </button>
+            </div>
           </div>
         </template>
 
@@ -607,6 +681,7 @@ onUnmounted(() => {
             <span class="color-link cursor-pointer" v-if="store.sdict.id" @click="showPracticeWordListDialog = true">{{
               $t('word_list')
             }}</span>
+            <span class="color-link cursor-pointer ml-1 text-sm" @click="router.push('/fsrs')">记忆曲线</span>
             <!--            <span class="color-link cursor-pointer ml-2" @click="nav('/practice-flow-editor', {})">流程编排</span>-->
           </div>
           <div class="flex gap-1 items-center" v-if="store.sdict.id">
@@ -698,7 +773,7 @@ onUnmounted(() => {
               <BaseButton
                 class="w-full"
                 v-if="settingStore.wordPracticeMode !== WordPracticeMode.ReviewWordsTest"
-                :disabled="store.sdict.lastLearnIndex < 10 && !store.sdict.complete"
+                :disabled="!store.sdict.words.length"
                 @click="startPractice(WordPracticeMode.ReviewWordsTest, true)"
               >
                 {{ $t('words') }}{{ $t('test') }}

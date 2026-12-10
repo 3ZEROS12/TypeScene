@@ -52,6 +52,8 @@ const emit = defineEmits<{
   complete: []
   wrong: [source?: 'identifyTyping']
   know: []
+  fuzzy: []
+  unknown: []
   mastered: []
   skip: []
   toggleSimple: []
@@ -66,7 +68,8 @@ const playWordAudio = usePlayWordAudio()
 
 let volumeIconRef: any = $ref()
 let isTypingWord = $ref(true)
-let followWriteSlipCount = 0
+let typingSlipCount = 0
+let hasPeekedWord = false
 
 const typingCoreRef = $ref<InstanceType<typeof WordTypingCore>>()
 const wordMetaPanelRef = $ref<InstanceType<typeof WordMetaPanel>>()
@@ -108,15 +111,15 @@ function onTypingCoreComplete() {
   emit('complete')
 }
 
-function onTypingCoreWrong() {
-  if (props.practiceType === WordPracticeType.Identify) {
-    emit('wrong', 'identifyTyping')
+function onTypingCoreWrong(reason?: 'typo' | 'dictation') {
+  if (reason === 'dictation') {
+    emit('wrong')
     return
   }
-  // 可见跟写前两次按键手滑不记入 FSRS 错词，仅保留音效和红字纠错
-  if (props.practiceType === WordPracticeType.FollowWrite && !effective.value.isWordMasked) {
-    followWriteSlipCount++
-    if (followWriteSlipCount <= 2) return
+  // 未偷看单词时，前两次按键手滑不记入错词和 FSRS，仅保留音效和红字纠错
+  if (!hasPeekedWord) {
+    typingSlipCount++
+    if (typingSlipCount <= 2) return
   }
   emit('wrong')
 }
@@ -127,16 +130,7 @@ function onSentencePracticeComplete() {
 }
 
 // ============ 单词操作 ============
-function checkIsWrong() {
-  if (effective.value.isWordMasked) {
-    if (!showWordResult && !typingCoreRef?.isWordRight()) {
-      emit('wrong')
-    }
-  }
-}
-
 function onVolumeIconClick() {
-  checkIsWrong()
   playWord(WordPlayTrigger.Manual)
 }
 
@@ -145,7 +139,10 @@ function play() {
 }
 
 function showWord() {
-  typeWordController.showWord()
+  const revealed = typeWordController.showWord()
+  if (revealed && (props.practiceType !== WordPracticeType.FollowWrite || effective.value.isWordMasked) && !showWordResult) {
+    hasPeekedWord = true
+  }
 }
 
 function hideWord() {
@@ -220,10 +217,19 @@ function onAnswerCorrect() {
   emit('know')
 }
 
+function onIdentifyFuzzy() {
+  if (!showWordResult) {
+    showWordResult = true
+    typingCoreRef?.setWordTestResult?.(true, props.word.word)
+    emit('fuzzy')
+    playWord(WordPlayTrigger.Manual)
+  }
+}
+
 function onIdentifyUnknown() {
   if (!showWordResult) {
     showWordResult = true
-    emit('wrong')
+    emit('unknown')
     playWord(WordPlayTrigger.Typo)
   }
 }
@@ -275,7 +281,8 @@ useOnKeyboardEventListener(
 
 function onResetWord() {
   isTypingWord = true
-  followWriteSlipCount = 0
+  typingSlipCount = 0
+  hasPeekedWord = false
   typeWordController.reset()
   editingNote = false
   noteInputValue = ''
@@ -453,6 +460,7 @@ useEvents([
         :word="word"
         :question="question"
         @know="onIdentifyKnow"
+        @fuzzy="onIdentifyFuzzy"
         @unknown="onIdentifyUnknown"
         @mastered="onIdentifyMastered"
         @wrong="onAnswerWrong"

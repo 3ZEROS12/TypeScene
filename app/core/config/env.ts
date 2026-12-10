@@ -62,7 +62,7 @@ export const SAVE_DICT_KEY = {
 } as const
 export const SAVE_SETTING_KEY = {
   key: 'typing-word-setting',
-  version: 23,
+  version: 24,
 } as const
 
 //5版本，不再单独保存 app version字段
@@ -121,6 +121,7 @@ export const DefaultShortcutKeyMap = {
   [ShortcutKey.RepeatChapter]: 'Ctrl+Enter',
   [ShortcutKey.DictationChapter]: 'Alt+Enter',
   [ShortcutKey.KnowWord]: '1',
+  [ShortcutKey.FuzzyWord]: '4',
   [ShortcutKey.UnknownWord]: '2',
   [ShortcutKey.MasteredWord]: '3',
   [ShortcutKey.ChooseA]: '1',

@@ -7,7 +7,7 @@ import { useRuntimeStore } from '@/core/stores/runtime.ts'
 import type { Dict, TaskWords, Word } from '@/core/types/types.ts'
 import { useStartKeyboardEventListener } from '@/core/hooks/event.ts'
 import useTheme from '@/core/hooks/theme.ts'
-import { _getDictDataByUrl, shuffle, throttle } from '@/core/utils'
+import { _getDictDataByUrl, applyDictWordOrder, shuffle, throttle } from '@/core/utils'
 import { fetchDictListJson } from '@/core/utils/dictList'
 import { useRoute, useRouter } from 'vue-router'
 import Footer from '@/components/word/Footer.vue'
@@ -259,8 +259,13 @@ async function loadDict() {
     let dict_list = await fetchDictListJson(DICT_LIST.WORD.ALL)
     if (!dict) dict = dict_list.flat().find(v => v.id === dictId) as Dict
     if (dict && dict.id) {
-      //如果是不是自定义词典，就请求数据
-      if (!dict.custom) dict = await _getDictDataByUrl(dict)
+      if (!dict.custom) {
+        const loaded = await _getDictDataByUrl(dict)
+        loaded.wordOrderMode = dict.wordOrderMode ?? 'default'
+        loaded.shuffleSeed = dict.shuffleSeed
+        loaded.words = applyDictWordOrder(loaded.words, loaded)
+        dict = loaded
+      }
       if (!dict.words.length) {
         router.push('/words')
         return Toast.warning('没有单词可学习！')
@@ -441,10 +446,14 @@ function toggleConciseMode() {
 
 async function repeat() {
   const previousWord = word
-  console.log('重学一遍')
+  const wasComplete = isComplete
+  console.log('重学一遍', { wasComplete })
   wordPersistence.clear()
-  await initData(session.createRepeatTask())
+  await initData(session.createRepeatTask(wasComplete))
   resetSameWordAfterViewUpdate(previousWord)
+  if (!wasComplete) {
+    Toast.info('已重新开始本组练习')
+  }
 }
 
 async function continueStudy() {
@@ -561,6 +570,8 @@ useEvents([
             @wrong="session.onTypeWrong"
             @mastered="session.onWordMastered"
             @know="session.onWordKnow"
+            @fuzzy="session.onWordFuzzy"
+            @unknown="session.onWordUnknown"
             @skip="session.skip"
             @quickMark="isQuickMarkWordList = true"
             @toggle-simple="session.toggleWordSimpleForCurrent"

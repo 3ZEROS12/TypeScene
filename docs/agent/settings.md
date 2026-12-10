@@ -71,9 +71,9 @@ TypeScene 提供 **免重新编译热生效** 的外部配置覆盖文件：
 | `showEtymologyAndRelWords` | `boolean` | `false` | 显示补充词源长文与派生词表 |
 | `showWordQuestion` | `boolean` | `true` | 自测阶段显示中文选择题选项 |
 | `alwaysShowNote` | `boolean` | `true` | 始终展开个人单词笔记 |
-| `fsrsEasyLimit` | 整数 `0..10` | `1` | FSRS 自动判 Easy 的最大出错次数阈值 |
-| `fsrsGoodLimit` | 整数 `0..20` | `3` | FSRS 自动判 Good 的最大出错次数阈值 |
-| `fsrsHardLimit` | 整数 `0..30` | `6` | FSRS 自动判 Hard 的最大出错次数阈值 |
+| `fsrsEasyLimit` | 整数 `0..10` | `0` | 复习词自动判 Easy 的最大出错次数阈值（新词首次学习即使 0 错也封顶判 Good，避免跳过次日巩固） |
+| `fsrsGoodLimit` | 整数 `0..20` | `1` | FSRS 自动判 Good 的最大出错次数阈值 |
+| `fsrsHardLimit` | 整数 `0..30` | `3` | FSRS 自动判 Hard 的最大出错次数阈值（超出则判 Again；默认启用按天调度与防雪崩抖动） |
 
 ### 文章练习与情景剧场
 
@@ -92,6 +92,11 @@ TypeScene 提供 **免重新编译热生效** 的外部配置覆盖文件：
 | 字段名 | 类型 / 可选值 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `wordSound` / `articleSound` | `boolean` | `true` / `true` | 单词自动发音 / 文章朗读开关 |
+| `ttsProvider` | `'browser' \| 'openai'` | `'browser'` | TTS 语音引擎：浏览器内置（自动优先本地）或 OpenAI 兼容 `/v1/audio/speech` 接口 |
+| `ttsApiUrl` | `string` (<= 512) | `''` | 自定义 TTS 接口完整 URL（如 `https://.../v1/audio/speech`） |
+| `ttsApiKey` | `string` (<= 512) | `''` | 自定义 TTS Bearer Token（无鉴权可留空；注意切勿把真实 Key 提交进公开 Git 仓库） |
+| `ttsModel` | `string` (<= 128) | `'tts-1'` | 自定义 TTS 请求体 `model` 字段 |
+| `ttsVoice` | `string` (<= 128) | `'en-US-AriaNeural'` | 自定义 TTS 请求体 `voice` 字段 |
 | `keyboardSound` / `effectSound` | `boolean` | `true` / `true` | 键盘机械声 / 对错提示音开关 |
 | `keyboardSoundFile` | `'机械键盘' \| '机械键盘1' \| '机械键盘2' \| '老式机械键盘' \| '笔记本键盘'` | `'笔记本键盘'` | 按键音色 |
 | `*Volume`（`wordSoundVolume`, `sentenceSoundVolume`, `articleSoundVolume`, `keyboardSoundVolume`, `effectSoundVolume`） | `0..100` | `100` | 各通道音量百分比 |

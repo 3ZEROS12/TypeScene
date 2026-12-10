@@ -203,7 +203,7 @@ export const useBaseStore = defineStore('base', {
       })
     },
     //改变词典
-    async changeDict(val: Dict) {
+    async changeDict(val: Dict, options: { syncProgress?: boolean } = {}) {
       //把其他的词典的单词数据都删掉，全保存在内存里太卡了
       this.word.bookList.slice(3).map(v => {
         if (!v.custom) {
@@ -223,14 +223,30 @@ export const useBaseStore = defineStore('base', {
       }
       if (rIndex > -1) {
         this.word.studyIndex = rIndex
-        this.word.bookList[this.word.studyIndex].words = shallowReactive(val.words)
-        this.word.bookList[this.word.studyIndex].id = val.id
-        this.word.bookList[this.word.studyIndex].enName = val.enName
-        this.word.bookList[this.word.studyIndex].length = val.length
-        this.word.bookList[this.word.studyIndex].perDayStudyNumber = val.perDayStudyNumber
-        this.word.bookList[this.word.studyIndex].lastLearnIndex = val.lastLearnIndex
-        this.word.bookList[this.word.studyIndex].userDictId = val.userDictId
-        this.word.bookList[this.word.studyIndex].complete = val.complete
+        const existing = this.word.bookList[this.word.studyIndex]
+        existing.words = shallowReactive(val.words)
+        existing.id = val.id
+        existing.enName = val.enName
+        existing.length = val.length
+        existing.name = val.name
+        existing.description = val.description
+        if (val.wordOrderMode !== undefined) existing.wordOrderMode = val.wordOrderMode
+        if (val.shuffleSeed !== undefined) existing.shuffleSeed = val.shuffleSeed
+        if (val.cover) existing.cover = val.cover
+        if (options.syncProgress) {
+          const nextIndex = Math.min(Math.max(0, Number(val.lastLearnIndex) || 0), val.length)
+          existing.perDayStudyNumber = Math.min(
+            Math.max(1, Number(val.perDayStudyNumber) || existing.perDayStudyNumber || 20),
+            Math.max(1, val.length)
+          )
+          existing.lastLearnIndex = nextIndex
+          existing.userDictId = val.userDictId ?? existing.userDictId
+          existing.complete = val.length > 0 && nextIndex >= val.length
+        } else {
+          const preservedIndex = Math.min(Math.max(0, Number(existing.lastLearnIndex) || 0), val.length)
+          existing.lastLearnIndex = preservedIndex
+          existing.complete = val.length > 0 && preservedIndex >= val.length
+        }
       } else {
         this.word.bookList.push(getDefaultDict(val))
         this.word.studyIndex = this.word.bookList.length - 1

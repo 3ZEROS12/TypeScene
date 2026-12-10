@@ -45,6 +45,7 @@ export enum ShortcutKey {
   TogglePanel = 'TogglePanel',
   RandomWrite = 'RandomWrite',
   KnowWord = 'KnowWord',
+  FuzzyWord = 'FuzzyWord',
   UnknownWord = 'UnknownWord',
   MasteredWord = 'MasteredWord',
   ChooseA = 'ChooseA',

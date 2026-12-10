@@ -446,10 +446,29 @@ const next = () => {
 }
 
 function onTyping(e: KeyboardEvent) {
+  if (isEnd) {
+    if (e.code === 'Space' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const activeEl = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
+      if (
+        activeEl &&
+        activeEl.id !== 'typing-listener' &&
+        activeEl.closest('input, textarea, select, button, [contenteditable="true"]')
+      ) {
+        return
+      }
+      e.preventDefault()
+      if (store.sbook.lastLearnIndex < store.sbook.articles.length - 1) {
+        emit('next')
+      } else {
+        emit('replay')
+      }
+    }
+    return
+  }
   if (e.code === 'Backspace') return del()
   // debugger
   if (!props.article.sections.length) return
-  if (isTyping || isEnd) return
+  if (isTyping) return
   isTyping = true
   // console.log('keyDown', e.key, e.code, e.keyCode)
   try {
@@ -981,10 +1000,12 @@ const currentPractice = inject('currentPractice', [])
       <div class="cursor" v-if="!isEnd" :style="{ top: cursor.top + 'px', left: cursor.left + 'px' }"></div>
     </div>
 
-    <div class="options flex justify-center" v-if="isEnd">
-      <BaseButton @click="emit('replay')">{{ $t('restart_practice') }} </BaseButton>
-      <BaseButton v-if="store.sbook.lastLearnIndex < store.sbook.articles.length - 1" @click="emit('next')"
-        >{{ $t('next_article') }}
+    <div class="options flex justify-center gap-3" v-if="isEnd">
+      <BaseButton @click="emit('replay')">
+        {{ $t('restart_practice') }} ({{ settingStore.shortcutKeyMap[ShortcutKey.RepeatChapter] }})
+      </BaseButton>
+      <BaseButton v-if="store.sbook.lastLearnIndex < store.sbook.articles.length - 1" @click="emit('next')">
+        {{ $t('next_article') }} (Space / {{ settingStore.shortcutKeyMap[ShortcutKey.NextChapter] }})
       </BaseButton>
     </div>
 

@@ -79,6 +79,32 @@ export function useWindowClick(cb: (e: PointerEvent) => void) {
   onDeactivated(remove)
 }
 
+const DEFAULT_DEDUP_WINDOW_MS = 150
+
+export function recordDedupKey(map: Map<string, number[]>, key: string, now = performance.now(), windowMs = DEFAULT_DEDUP_WINDOW_MS) {
+  if (!key) return
+  const list = map.get(key) ?? []
+  const cutoff = now - windowMs
+  while (list.length && list[0] < cutoff) list.shift()
+  list.push(now)
+  map.set(key, list)
+}
+
+export function consumeDedupKey(map: Map<string, number[]>, key: string, now = performance.now(), windowMs = DEFAULT_DEDUP_WINDOW_MS): boolean {
+  if (!key) return false
+  const list = map.get(key)
+  if (!list || !list.length) return false
+  const cutoff = now - windowMs
+  while (list.length && list[0] < cutoff) list.shift()
+  if (!list.length) {
+    map.delete(key)
+    return false
+  }
+  list.shift()
+  if (!list.length) map.delete(key)
+  return true
+}
+
 export function useEventListener(type: string, listener: EventListenerOrEventListenerObject) {
   const invokeListener = (event: KeyboardEvent) => {
     if (typeof listener === 'function') {
@@ -92,9 +118,9 @@ export function useEventListener(type: string, listener: EventListenerOrEventLis
   let cleanup: (() => void) | null = null
 
   const add = () => {
-    //chrome上，win的事件先触发，safari上input的事件先触发
-    const emitWindowsKeys = new Set()
-    const emitInputKeys = new Set()
+    // chrome上，win的事件先触发，safari上input的事件先触发；用带时间戳的计数器替代固定 30ms setTimeout 去重，防止卡顿时按一下触发两次
+    const emitWindowsKeys = new Map<string, number[]>()
+    const emitInputKeys = new Map<string, number[]>()
     const cleanupFns: Array<() => void> = []
     const registerCleanup = (fn: () => void) => cleanupFns.push(fn)
 
@@ -110,6 +136,16 @@ export function useEventListener(type: string, listener: EventListenerOrEventLis
     }
 
     if (type === 'keydown') {
+      let isDeadKeyPending = false
+      let deadKeyResetTimer: ReturnType<typeof setTimeout> | null = null
+      const clearDeadKeyPending = () => {
+        isDeadKeyPending = false
+        if (deadKeyResetTimer) {
+          clearTimeout(deadKeyResetTimer)
+          deadKeyResetTimer = null
+        }
+      }
+      registerCleanup(clearDeadKeyPending)
       const ensureMobileInput = () => {
         let input = document.querySelector('#typing-listener') as HTMLInputElement | null
         if (!input) {
@@ -179,6 +215,7 @@ export function useEventListener(type: string, listener: EventListenerOrEventLis
 
       const handleCompositionEnd = (event: CompositionEvent) => {
         isComposing = false
+        clearDeadKeyPending()
         if (!event.data) {
           hiddenInput.value = ' '
           return
@@ -197,6 +234,7 @@ export function useEventListener(type: string, listener: EventListenerOrEventLis
       const handleInput = (event: InputEvent) => {
         // console.log('handleInput',event,Date.now())
         if (isComposing) return
+        clearDeadKeyPending()
         const target = event.target as HTMLInputElement | null
         if (!target) return
         let char = ''
@@ -205,13 +243,13 @@ export function useEventListener(type: string, listener: EventListenerOrEventLis
           char = 'Backspace'
           keyCode = 8
         } else {
-          char = target?.value?.slice(-1) || (event as any).data?.slice(-1)
+          const inputChar = (event as any).data?.slice(-1) || target?.value?.slice(-1) || ''
+          if (!inputChar) return
+          char = inputChar
           keyCode = char === ' ' ? 32 : char.toUpperCase().charCodeAt(0)
         }
-        if (emitWindowsKeys.has(char)) return
-        // console.log('handleInput', Date.now(), emitWindowsKeys)
-        emitInputKeys.add(char)
-        setTimeout(() => emitInputKeys.delete(char), 30)
+        if (consumeDedupKey(emitWindowsKeys, char)) return
+        recordDedupKey(emitInputKeys, char)
         dispatchSyntheticKey({ key: char, code: charToCode(char), keyCode })
         target.value = ' '
       }
@@ -229,20 +267,29 @@ export function useEventListener(type: string, listener: EventListenerOrEventLis
       }
 
       const windowListener = (e: KeyboardEvent) => {
-        // if (e.code in CODE_TO_CHAR && !e.ctrlKey && !e.metaKey) return
-        // return
-        // console.log('windowListener', Date.now(), e)
         if (e.key === 'Process') {
-          // @ts-ignore
-          // e.key = CODE_TO_CHAR[e.code]
-          //todo 这里不能直接设置值，会报错，后续可以用合成事件优化
           return
         }
-        if (emitInputKeys.has(e.key)) return
-        // console.log('windowListener', Date.now(), emitInputKeys)
+        // 支持西班牙语/法语/US-Intl 等带死键的键盘布局，避免输出 "Dead" 或吞掉撇号后的空格
+        if (e.key === 'Dead') {
+          isDeadKeyPending = true
+          if (deadKeyResetTimer) clearTimeout(deadKeyResetTimer)
+          deadKeyResetTimer = setTimeout(() => {
+            isDeadKeyPending = false
+            deadKeyResetTimer = null
+          }, 1500)
+          return
+        }
+        if (isDeadKeyPending) {
+          const isTerminatingSpace = e.key === ' ' || e.code === 'Space'
+          clearDeadKeyPending()
+          if (isTerminatingSpace && document.activeElement === hiddenInput) {
+            return
+          }
+        }
+        if (consumeDedupKey(emitInputKeys, e.key)) return
+        recordDedupKey(emitWindowsKeys, e.key)
         invokeListener(e)
-        emitWindowsKeys.add(e.key)
-        setTimeout(() => emitWindowsKeys.delete(e.key), 30)
       }
 
       hiddenInput.addEventListener('compositionstart', handleCompositionStart)
@@ -367,6 +414,9 @@ export function useStartKeyboardEventListener() {
           !e.ctrlKey &&
           !e.altKey
         ) {
+          if (e.key === 'Dead' || e.key === 'Process' || e.isComposing) {
+            return
+          }
           if (isMobile() && e.keyCode === 229 && e.key === 'Unidentified') {
             // 安卓软键盘在keydown阶段不会提供字符，等待input/composition事件来派发实际输入
             return

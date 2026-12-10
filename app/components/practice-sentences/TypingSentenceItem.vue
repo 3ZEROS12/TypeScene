@@ -17,6 +17,7 @@ import { _nextTick } from '@/core/utils/index.ts'
 import { PracticeArticleWordType, PracticeType } from '@/core/types/enum.ts'
 import type { ArticleWord, Sentence } from '@/core/types/types.ts'
 import { lookupWord } from '@/core/hooks/useWordLookup.ts'
+import { matchesTargetWordForm } from '@/core/utils/wordLookup.ts'
 import { VolumeIcon } from '@/base'
 
 interface IProps {
@@ -366,11 +367,15 @@ function onWordClick(e: MouseEvent, word: ArticleWord) {
   lookupWord(e, word.word, playWordAudio)
 }
 
+function isHighlightedWord(word: ArticleWord): boolean {
+  return props.highlightWords.some(target => matchesTargetWordForm(word.word, target))
+}
+
 function getWordIsDictation(word: ArticleWord, index: number) {
   if (
     isCurrent(index) &&
     !isSpace &&
-    props.highlightWords.includes(word.word.toLowerCase()) &&
+    isHighlightedWord(word) &&
     props.isHighlightWordsMask &&
     props.active
   ) {
@@ -412,7 +417,7 @@ function play() {
             :is-dictation="getWordIsDictation(word, w)"
             :word="word"
             :is-typing="isCurrent(w) && !isSpace && active"
-            :isHighLight="highlightWords.includes(word.word.toLowerCase())"
+            :isHighLight="isHighlightedWord(word)"
             :isHighlightWordsMask="isHighlightWordsMask"
           />
           <span class="border-bottom" v-if="getWordIsDictation(word, w)"></span>

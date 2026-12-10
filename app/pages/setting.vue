@@ -224,6 +224,7 @@ function getShortcutKeyName(key: string): string {
     TogglePanel: t('shortcut_toggle_panel'),
     RandomWrite: t('shortcut_random_write'),
     KnowWord: t('shortcut_know_word'),
+    FuzzyWord: '模糊 / 有印象（自测）',
     UnknownWord: t('shortcut_unknown_word'),
     MasteredWord: t('shortcut_mastered_word'),
     ChooseA: t('shortcut_choose_a'),
@@ -274,6 +275,7 @@ const SHORTCUT_VIEW_KEYS = [
 
 const SHORTCUT_REVIEW_KEYS = [
   'KnowWord',
+  'FuzzyWord',
   'UnknownWord',
   'MasteredWord',
   'Ignore',

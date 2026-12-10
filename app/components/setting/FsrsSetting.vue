@@ -1,11 +1,21 @@
 <script setup lang="ts">
-import { BaseButton, InputNumber, Switch } from '@/base'
+import { BaseButton, InputNumber, Switch, Toast } from '@/base'
 import SettingItem from './SettingItem.vue'
-import { useSettingStore } from '@/core/stores/setting.ts'
+import { getDefaultSettingState, useSettingStore } from '@/core/stores/setting.ts'
+import { cloneDeep } from '@/core/utils'
 import { useRouter } from 'vue-router'
 
 const settingStore = useSettingStore()
 const router = useRouter()
+
+function resetRecommendedFsrs() {
+  const defaults = getDefaultSettingState()
+  settingStore.fsrsEasyLimit = defaults.fsrsEasyLimit
+  settingStore.fsrsGoodLimit = defaults.fsrsGoodLimit
+  settingStore.fsrsHardLimit = defaults.fsrsHardLimit
+  settingStore.fsrsParameters = cloneDeep(defaults.fsrsParameters)
+  Toast.success('已恢复推荐的 FSRS-6 记忆曲线参数')
+}
 </script>
 
 <template>
@@ -16,6 +26,10 @@ const router = useRouter()
         <SettingItem title="算法调度与记录" :desc="$t('fsrs_desc')">
           <BaseButton size="small" type="info" @click="router.push('/fsrs')">查看学习记录</BaseButton>
         </SettingItem>
+
+        <div class="px-4 py-2 text-xs leading-relaxed text-[var(--color-sub-text)] bg-[var(--color-second)]/45 border-0 border-b border-solid border-[var(--color-line)]">
+          默认启用<strong>按天调度</strong>与<strong>防雪崩抖动</strong>：新词首次学完 0 错计入「良好」（约 2～3 天后复习，不直接跳过）；进入复习轮后 0 错才计入「简单」。当日待复习超出上限时，按提取概率 R 由低到高优先复习最易遗忘的单词。
+        </div>
 
         <SettingItem :title="$t('fsrs_easy_limit')" :desc="$t('fsrs_limit_desc')">
           <div class="flex items-center gap-1.5 text-sm">
@@ -77,6 +91,10 @@ const router = useRouter()
             </div>
           </div>
         </details>
+        <div class="mt-4 pt-3 flex items-center justify-between gap-3 border-0 border-t border-solid border-[var(--color-line)]">
+          <span class="text-xs text-[var(--color-sub-text)]">若调乱了权重或阈值，可一键恢复到推荐的 FSRS-6 默认配置。</span>
+          <BaseButton size="small" type="info" @click="resetRecommendedFsrs">恢复推荐参数</BaseButton>
+        </div>
       </div>
     </details>
   </div>

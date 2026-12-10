@@ -9,6 +9,7 @@ type ValidatorRule =
   | { type: 'boolean' }
   | { type: 'number'; min: number; max: number; integer?: boolean }
   | { type: 'enum'; values: readonly string[] }
+  | { type: 'string'; maxLength?: number }
 
 export const USER_SETTINGS_SCALAR_RULES = {
   // 通用与主题
@@ -72,6 +73,11 @@ export const USER_SETTINGS_SCALAR_RULES = {
   sceneAllowProfane: { type: 'boolean' },
 
   // 键盘与提示音
+  ttsProvider: { type: 'enum', values: ['browser', 'openai'] as const },
+  ttsApiUrl: { type: 'string', maxLength: 512 },
+  ttsApiKey: { type: 'string', maxLength: 512 },
+  ttsModel: { type: 'string', maxLength: 128 },
+  ttsVoice: { type: 'string', maxLength: 128 },
   keyboardSound: { type: 'boolean' },
   keyboardSoundVolume: { type: 'number', min: 0, max: 100 },
   keyboardSoundFile: {
@@ -96,6 +102,9 @@ function isPlainObject(val: unknown): val is Record<string, unknown> {
 function validateScalar(rule: ValidatorRule, val: unknown): boolean {
   if (rule.type === 'boolean') return typeof val === 'boolean'
   if (rule.type === 'enum') return typeof val === 'string' && rule.values.includes(val)
+  if (rule.type === 'string') {
+    return typeof val === 'string' && (rule.maxLength === undefined || val.length <= rule.maxLength)
+  }
   if (typeof val !== 'number' || !Number.isFinite(val)) return false
   if (rule.integer && !Number.isInteger(val)) return false
   return val >= rule.min && val <= rule.max
