@@ -1,5 +1,3 @@
-declare module 'node-forge'
-
 declare global {
   interface Console {
     parse(v: any): void
@@ -23,8 +21,6 @@ declare global {
     env: ImportMetaEnv
   }
 
-  interface ImportMetaEnv {
-    readonly VITE_PASSWORD_RSA_PUBLIC_KEY?: string
-  }
+  interface ImportMetaEnv {}
 }
 export {}
