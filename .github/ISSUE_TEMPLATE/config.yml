@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: GitHub Discussions（讨论与剧本灵感）
+    url: https://github.com/3ZEROS12/TypeScene/discussions
+    about: 交流日常英语输出痛点、分享情景剧本点子或汇报非 Bug 类改进想法
   - name: AI Agent 定制文档
     url: https://github.com/3ZEROS12/TypeScene/blob/main/AGENTS.md
     about: 让 Claude Code / Cursor / Codex 等帮你定制词库、情景和设置的说明手册
