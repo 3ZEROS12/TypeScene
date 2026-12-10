@@ -7,6 +7,7 @@
 <p>纸墨护眼 · 说文构词 · 行间微注 · 情绪词典与动态情景实战 · AI Agent 免编译定制</p>
 <p>基于 <a href="https://github.com/zyronon/TypeWords">zyronon/TypeWords</a>（GNU GPL v3.0）深度重构的本地优先英语学习工具</p>
 
+[![Release](https://img.shields.io/github/v/release/3ZEROS12/TypeScene?style=flat-square&color=2E7D6F)](https://github.com/3ZEROS12/TypeScene/releases/latest)
 [![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2E7D6F?style=flat-square)](https://3zeros12.github.io/TypeScene/)
 [![CI Check](https://github.com/3ZEROS12/TypeScene/actions/workflows/ci.yml/badge.svg)](https://github.com/3ZEROS12/TypeScene/actions/workflows/ci.yml)
 [![Deploy Pages](https://github.com/3ZEROS12/TypeScene/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/3ZEROS12/TypeScene/actions/workflows/deploy-pages.yml)
@@ -78,7 +79,7 @@
 ### 直接使用
 
 - **在线体验（PWA）**：访问 [https://3zeros12.github.io/TypeScene/](https://3zeros12.github.io/TypeScene/)，支持浏览器「安装应用」作为桌面窗口离线使用，进度默认保存在本机浏览器。
-- **Windows 绿色便携版**：后续在 [Releases](https://github.com/3ZEROS12/TypeScene/releases) 发布 `TypeScene-win-portable.zip`，解压后双击 `TypeScene.exe` 即可打开独立窗口，免装 Node.js。
+- **Windows 绿色便携版**：前往 [Releases](https://github.com/3ZEROS12/TypeScene/releases/latest) 下载 `TypeScene-win-portable.zip`，解压后双击 `TypeScene.exe` 即可打开独立窗口，免装 Node.js。
 
 ### 本地源码运行
 

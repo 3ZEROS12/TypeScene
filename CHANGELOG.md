@@ -2,7 +2,7 @@
 
 本文件记录 TypeScene 基于 `zyronon/TypeWords@1bcc2a2` 重构以来的版本变化。
 
-## [1.0.0] - 未发布（首次公开发布准备）
+## [1.0.0] - 2026-12-10
 
 ### 护眼外观与启动体验
 - 新增三套经过低对比度光学校准的主题：**暖纸白**（默认 `#F5F2EB`）、**护眼灰绿**（`#ECF2EC`）与**柔雾深炭**（`#17191C`）。
@@ -31,3 +31,4 @@
 ### 开源发布与发行工具
 - 拆分公开词库清单（`list/*.json`）与本机私有叠加层（`list/*.local.json`），确保受版权限制的第三方教材不会随源码或发行包分发，并配套 `scripts/purge-private-data.mjs`。
 - 重绘新品牌图标（`favicon.svg` / `favicon.ico` / PWA 图标），配套 Windows 无黑窗启动器与 `.github/workflows/ci.yml`。
+- 上线 GitHub Pages PWA 站点（`https://3zeros12.github.io/TypeScene/`），提供 Windows 绿色便携打包脚本 `scripts/build-portable.ps1`，并完成无用历史依赖清理与传递依赖安全补丁升级（`0` 已知漏洞）。
