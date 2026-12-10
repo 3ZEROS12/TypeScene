@@ -1,0 +1,2 @@
+scripts/*.py linguist-generated=true
+scripts/scene_data/*.py linguist-generated=true

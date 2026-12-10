@@ -11,9 +11,9 @@ definePageMeta({ layout: 'empty' })
 
 useSeoMeta({
   title: `${APP_NAME} — 纸墨护眼英语学习工具`,
-  description: 'TypeWords 深度重构版：重写墨墨同源 FSRS-6 记忆曲线与持久乱序 · 说文构词 · 语境微注 · 情绪情景实战，本地离线开箱即用。',
+  description: 'TypeWords 深度重构版：免配置解压即用 · 重写 FSRS-6 记忆曲线（Anki/墨墨同款算法）与持久真乱序 · 真实场景口语盲打、词根拆解与长文行间生词提示。',
   ogTitle: `${APP_NAME} — 纸墨护眼英语学习工具`,
-  ogDescription: 'TypeWords 深度重构版：重写墨墨同源 FSRS-6 记忆曲线与持久乱序 · 说文构词 · 语境微注 · 情绪情景实战，本地离线开箱即用。',
+  ogDescription: 'TypeWords 深度重构版：免配置解压即用 · 重写 FSRS-6 记忆曲线（Anki/墨墨同款算法）与持久真乱序 · 真实场景口语盲打、词根拆解与长文行间生词提示。',
 })
 
 const LAST_ROUTE_STORAGE_KEY = 'typescene-last-route'
@@ -163,7 +163,7 @@ const modules = [
     path: '/words' as const,
     tag: 'WORDS',
     title: '单词练习',
-    desc: '墨墨同源 FSRS-6 记忆曲线与持久乱序，搭配 5,514 词说文构词拆解、错词测试重练与情绪表达词典。',
+    desc: 'Anki / 墨墨同款 FSRS-6 记忆曲线与刷新不还原真乱序，搭配 5,514 词根拆解、错词测试重练与情绪词典。',
   },
   {
     path: '/articles' as const,
@@ -225,7 +225,7 @@ const modules = [
           </span>
         </h1>
         <p class="hero-tagline">
-          墨墨同源 FSRS-6 记忆曲线 · 持久乱序 · 情绪情景实战 · 纸墨护眼
+          FSRS-6 科学记忆曲线 · 持久真乱序 · 真实场景口语盲打 · 纸墨护眼
         </p>
       </div>
 
