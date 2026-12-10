@@ -1,4 +1,5 @@
-' Hidden launcher: starts TypeWords in the background and opens the browser.
+' Hidden launcher: starts TypeScene in the background and opens the browser.
+Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
-sh.CurrentDirectory = "D:\Workspace\X\apps\typewords"
+sh.CurrentDirectory = fso.GetParentFolderName(fso.GetParentFolderName(WScript.ScriptFullName))
 sh.Run "node ""scripts\launch.mjs""", 0, False
