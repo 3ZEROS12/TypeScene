@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="ts-shell" x1="32" y1="3" x2="32" y2="61" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2E2B27"/>
+      <stop offset="1" stop-color="#1C1A18"/>
+    </linearGradient>
+    <linearGradient id="ts-face" x1="32" y1="6.5" x2="32" y2="53.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FCFBF7"/>
+      <stop offset="1" stop-color="#EEE8DC"/>
+    </linearGradient>
+    <linearGradient id="ts-teal" x1="39" y1="38.5" x2="39" y2="43.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3A847F"/>
+      <stop offset="1" stop-color="#24625E"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="13" fill="url(#ts-shell)"/>
+  <rect x="7" y="6.5" width="50" height="47" rx="9" fill="url(#ts-face)" stroke="#D4CBB9" stroke-width="1"/>
+  <text x="16.2" y="42.2" fill="#1F1D1A" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="700">t</text>
+  <rect x="31.5" y="38.2" width="16.5" height="4.4" rx="1.6" fill="url(#ts-teal)"/>
+</svg>

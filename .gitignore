@@ -30,6 +30,7 @@ report.html
 .nuxt
 .nitro
 .cache
+release
 # Misc
 .fleet
 
@@ -40,3 +41,30 @@ report.html
 public/vscode
 apps/TypeWordsMiniApp
 *.tsbuildinfo
+/public/sound/article/nce3/
+/public/sound/article/bbc6min/
+
+# Local scratch, backups & dev handoff files
+/backups/
+/.scratch/
+/HANDOFF.md
+/HANDOFF-PROMPT.md
+__pycache__/
+/.dev.pid
+
+# Private third-party data (not redistributable) — see docs/DATA_SOURCES.md
+/public/list/*.local.json
+/public/dicts/en/word/lookup_index.local.json
+/public/dicts/en/word/IELTS_3_T.json
+/public/dicts/en/word/IELTSKingLu807.json
+/public/dicts/en/word/IELTS_tinglichangjing.json
+/public/dicts/en/word/IELTSVocabularyBible.json
+/public/dicts/en/word/Longman_Communication_3000.json
+/public/dicts/en/word/IELTS_reading_test_points.json
+/public/dicts/en/word/TOEFL_Writing_HighFreq.json
+/public/dicts/en/word/Oxford5000.json
+/public/dicts/en/word/Oxford5000_Advanced.json
+/public/dicts/en/article/NCE_2.json
+/public/dicts/en/article/NCE_3.json
+/public/dicts/en/article/NCE_4.json
+/public/dicts/en/article/BBC_6MIN.json
