@@ -106,8 +106,8 @@ function handleClick(e: MouseEvent) {
   top: 4px;
   right: -22px;
   padding: 1px 20px;
-  background: #409eff;
-  color: white;
+  background: var(--color-select-bg);
+  color: var(--color-font-active-1, #fff);
   font-size: 11px;
   transform: rotate(45deg);
 }
@@ -118,9 +118,8 @@ function handleClick(e: MouseEvent) {
   bottom: 18px;
   border-radius: 8px;
   padding: 2px 8px;
-  // background: var(--color-link);
-  background: #409eff;
-  color: white;
+  background: var(--color-select-bg);
+  color: var(--color-font-active-1, #fff);
   font-size: 11px;
 }
 

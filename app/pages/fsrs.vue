@@ -213,29 +213,29 @@ async function resetWordCard(word: string) {
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div class="fsrs-kpi-card">
           <div class="text-xs text-[var(--color-sub-text)]">已跟踪词数</div>
-          <div class="text-2xl font-bold mt-1">{{ summary.total }}</div>
+          <div class="text-2xl font-bold mt-1 tabular-nums">{{ summary.total }}</div>
           <div class="text-xs text-[var(--color-sub-text)] mt-0.5">已纳入 FSRS 记忆调度</div>
         </div>
         <div class="fsrs-kpi-card">
           <div class="text-xs text-[var(--color-sub-text)]">今日待复习</div>
-          <div class="text-2xl font-bold mt-1 color-[var(--color-link)]">{{ summary.dueToday }}</div>
+          <div class="text-2xl font-bold mt-1 color-[var(--color-link)] tabular-nums">{{ summary.dueToday }}</div>
           <div class="text-xs text-[var(--color-sub-text)] mt-0.5">含 {{ summary.overdue }} 个逾期词</div>
         </div>
         <div class="fsrs-kpi-card">
           <div class="text-xs text-[var(--color-sub-text)]">长期稳固词</div>
-          <div class="text-2xl font-bold mt-1">{{ summary.stableCount }}</div>
+          <div class="text-2xl font-bold mt-1 tabular-nums">{{ summary.stableCount }}</div>
           <div class="text-xs text-[var(--color-sub-text)] mt-0.5">记忆稳定度 ≥ 21 天</div>
         </div>
         <div class="fsrs-kpi-card">
           <div class="text-xs text-[var(--color-sub-text)]">平均记忆留存率</div>
-          <div class="text-2xl font-bold mt-1">{{ summary.avgR }}%</div>
+          <div class="text-2xl font-bold mt-1 tabular-nums">{{ summary.avgR }}%</div>
           <div class="text-xs text-[var(--color-sub-text)] mt-0.5">当前时刻估算提取概率 R</div>
         </div>
       </div>
 
       <!-- 未来 7 天复习分布 -->
       <div class="fsrs-section-box">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div class="text-sm font-semibold">未来 7 天预计复习分布</div>
           <div class="text-xs text-[var(--color-sub-text)]">开启防雪崩抖动后，同日学完的新词会自动错峰分散到期</div>
         </div>
@@ -298,7 +298,7 @@ async function resetWordCard(word: string) {
               已稳固 ({{ summary.stableCount }})
             </button>
           </div>
-          <div class="w-56">
+          <div class="w-full sm:w-56">
             <BaseInput v-model="searchKey" clearable placeholder="搜索已记录的单词..." />
           </div>
         </div>
@@ -370,6 +370,8 @@ async function resetWordCard(word: string) {
 
 <style scoped lang="scss">
 .fsrs-kpi-card {
+  min-width: 0;
+  overflow: hidden;
   padding: 0.9rem 1rem;
   border-radius: 0.65rem;
   background: color-mix(in srgb, var(--color-second) 55%, transparent);

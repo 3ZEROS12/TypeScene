@@ -622,7 +622,7 @@ defineRender(() => {
     <BasePage>
       {showBookDetail.value ? (
         <div class="card mb-0 dict-detail-card flex flex-col">
-          <div class="dict-header flex justify-between items-center gap-3">
+          <div class="dict-header flex flex-wrap justify-between items-center gap-3">
             <div class="flex items-center gap-2 min-w-0 flex-1">
               <BackIcon class="dict-back shrink-0" />
               <div class="dict-title page-title truncate" title={runtimeStore.editDict.name}>

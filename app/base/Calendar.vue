@@ -201,8 +201,9 @@ function onSelectCell(cell: Cell) {
 
 <style scoped lang="scss">
 .study-calendar {
-  min-width: 280px;
-  max-width: 360px;
+  width: 100%;
+  min-width: min(100%, 260px);
+  max-width: 320px;
 }
 
 .cal-header {
@@ -248,7 +249,7 @@ function onSelectCell(cell: Cell) {
 .cal-weekday {
   text-align: center;
   font-size: 12px;
-  color: #888;
+  color: var(--color-sub-text, #888);
 }
 
 .cal-grid {
@@ -282,17 +283,17 @@ function onSelectCell(cell: Cell) {
   }
 
   &--marked {
-    background: #409eff;
-    color: #fff;
+    background: var(--color-select-bg);
+    color: var(--color-font-active-1, #fff);
     font-weight: 600;
   }
 
   &--today {
-    box-shadow: 0 0 0 2px #409eff inset;
+    box-shadow: 0 0 0 2px var(--color-select-bg) inset;
   }
 
   &--marked.cal-cell--today {
-    box-shadow: 0 0 0 2px #fff inset;
+    box-shadow: 0 0 0 2px var(--color-font-active-1, #fff) inset;
   }
 }
 </style>

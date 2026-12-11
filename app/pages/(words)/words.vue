@@ -367,17 +367,20 @@ const persistedTotalMs = $computed(() => total(allWordStatistics, 'spend'))
 
 const totalSpend = $computed(() => {
   const sum = persistedTotalMs + cacheSpendMs
-  if (!sum) return 0
+  if (!sum) return '0分钟'
   return msToHourMinute(sum)
 })
 
-const todayTotalSpend = $computed(() => {
-  const todayPersistedMs = total(
+const todayPersistedMs = $computed(() =>
+  total(
     allWordStatistics.filter(v => dayjs(v.startDate).isSame(dayjs(), 'day')),
     'spend'
   )
+)
+
+const todayTotalSpend = $computed(() => {
   const sum = todayPersistedMs + todayCacheMs
-  if (!sum) return 0
+  if (!sum) return '0分钟'
   return msToHourMinute(sum)
 })
 
@@ -401,7 +404,7 @@ const todayWordsDone = $computed(() => {
 const dailyWordGoal = $computed(() => Math.max(1, store.sdict?.perDayStudyNumber || 20))
 
 const todayRoseStage = $computed(() => {
-  const hasActivity = todayCacheMs > 0 || todayWordsDone > 0 || todayTotalSpend !== 0
+  const hasActivity = todayPersistedMs > 0 || todayCacheMs > 0 || todayWordsDone > 0
   return getRoseStageByProgress(todayWordsDone / dailyWordGoal, hasActivity)
 })
 
@@ -748,15 +751,17 @@ onUnmounted(() => {
             </PopConfirm>
           </div>
         </div>
-        <div class="flex mt-4 justify-between">
+        <div class="grid grid-cols-2 gap-3 mt-4">
           <div class="stat">
             <div class="num">{{ practiceData?.taskWords?.new?.length }}</div>
             <div class="txt">{{ $t('new_words') }}</div>
           </div>
           <div class="stat">
-            <div class="num flex center">
-              {{ practiceData?.taskWords?.review?.length }}
-              <span class="text-base color-reverse-black" v-if="!practiceData?.taskWords?.review?.length"
+            <div class="num flex flex-wrap items-baseline justify-center gap-x-1.5">
+              <span>{{ practiceData?.taskWords?.review?.length }}</span>
+              <span
+                class="text-sm font-normal text-[var(--color-sub-text)] whitespace-nowrap"
+                v-if="!practiceData?.taskWords?.review?.length"
                 >(暂无到期词)</span
               >
             </div>
@@ -860,56 +865,60 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div class="card flex flex-col md:flex-row gap-4 xl:gap-16 p-4 md:p-6">
-      <div class="flex-1 flex flex-col gap-3 min-w-0">
-        <div class="title">统计</div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
-          <div class="stat2">
-            <div class="num">{{ todayTotalSpend }}</div>
-            <div class="txt">{{ $t('today_study_time') }}</div>
-          </div>
-          <div class="stat2">
-            <div class="num">{{ totalDay }}</div>
-            <div class="txt">{{ $t('total_study_days') }}</div>
-          </div>
-          <div class="stat2">
-            <div class="num">{{ totalSpend }}</div>
-            <div class="txt">{{ $t('total_study_time') }}</div>
-          </div>
-          <div class="stat2 rose-stat" :title="todayRoseStage.hint">
-            <img :src="withAppBaseURL(todayRoseStage.src)" :alt="todayRoseStage.label" class="rose-stat-img" />
-            <div class="rose-stat-label">{{ todayRoseStage.label }}</div>
-            <div class="txt text-xs">{{ todayWordsDone }} / {{ dailyWordGoal }} 词</div>
+    <div class="card flex flex-col gap-4 p-4 md:p-6">
+      <div class="flex flex-col lg:flex-row gap-5 lg:gap-8 xl:gap-10 items-stretch">
+        <div class="flex-1 flex flex-col gap-3 min-w-0">
+          <div class="title">统计</div>
+          <div class="grid grid-cols-2 gap-3 w-full">
+            <div class="stat2">
+              <div class="num" :title="String(todayTotalSpend)">{{ todayTotalSpend }}</div>
+              <div class="txt">{{ $t('today_study_time') }}</div>
+            </div>
+            <div class="stat2">
+              <div class="num">{{ totalDay }}</div>
+              <div class="txt">{{ $t('total_study_days') }}</div>
+            </div>
+            <div class="stat2">
+              <div class="num" :title="String(totalSpend)">{{ totalSpend }}</div>
+              <div class="txt">{{ $t('total_study_time') }}</div>
+            </div>
+            <div class="stat2 rose-stat" :title="todayRoseStage.hint">
+              <img :src="withAppBaseURL(todayRoseStage.src)" :alt="todayRoseStage.label" class="rose-stat-img" />
+              <div class="flex flex-col items-start min-w-0">
+                <div class="rose-stat-label">{{ todayRoseStage.label }}</div>
+                <div class="rose-stat-sub">{{ todayWordsDone }} / {{ dailyWordGoal }} 词</div>
+              </div>
+            </div>
           </div>
         </div>
-        <div v-if="backupReminder.show" class="backup-reminder-bar">
-          <span class="backup-reminder-text">
-            已积累 {{ fsrsCardCount }} 条记忆记录{{
-              backupReminder.daysSinceBackup === null
-                ? '，尚未手动备份'
-                : `，距上次备份已过 ${backupReminder.daysSinceBackup} 天`
-            }}，清缓存或换设备前建议保存一份
-          </span>
-          <div class="backup-reminder-actions">
-            <button
-              type="button"
-              class="backup-reminder-btn is-primary"
-              :disabled="backupExportLoading"
-              @click="handleBackupNow"
-            >
-              {{ backupExportLoading ? '导出中...' : '立即备份' }}
-            </button>
-            <button type="button" class="backup-reminder-btn" @click="handleSnoozeBackup">7 天后再提醒</button>
-          </div>
+        <div class="shrink-0 flex items-center justify-center lg:justify-end">
+          <Calendar
+            :highlighted-dates="calendarHighlightDates"
+            @select-date="onSelectCalendarDate"
+            :weekHeaderTitle="$t('this_week_record')"
+          >
+          </Calendar>
         </div>
       </div>
-      <div class="shrink-0 flex items-center">
-        <Calendar
-          :highlighted-dates="calendarHighlightDates"
-          @select-date="onSelectCalendarDate"
-          :weekHeaderTitle="$t('this_week_record')"
-        >
-        </Calendar>
+      <div v-if="backupReminder.show" class="backup-reminder-bar">
+        <span class="backup-reminder-text">
+          已积累 {{ fsrsCardCount }} 条记忆记录{{
+            backupReminder.daysSinceBackup === null
+              ? '，尚未手动备份'
+              : `，距上次备份已过 ${backupReminder.daysSinceBackup} 天`
+          }}，清缓存或换设备前建议保存一份
+        </span>
+        <div class="backup-reminder-actions">
+          <button
+            type="button"
+            class="backup-reminder-btn is-primary"
+            :disabled="backupExportLoading"
+            @click="handleBackupNow"
+          >
+            {{ backupExportLoading ? '导出中...' : '立即备份' }}
+          </button>
+          <button type="button" class="backup-reminder-btn" @click="handleSnoozeBackup">7 天后再提醒</button>
+        </div>
       </div>
     </div>
 
@@ -1025,7 +1034,7 @@ onUnmounted(() => {
 
 <style scoped lang="scss">
 .stat {
-  @apply w-49% box-border flex flex-col items-center justify-center rounded-xl p-2 bg-[var(--bg-history)];
+  @apply w-full min-w-0 overflow-hidden box-border flex flex-col items-center justify-center rounded-xl p-3 bg-[var(--bg-history)];
   border: 1px solid var(--color-line);
 
   .num {
@@ -1040,30 +1049,68 @@ onUnmounted(() => {
 
 .stat2 {
   @extend .stat;
-  @apply py-4 flex-1;
-  width: unset;
+  @apply py-3.5 px-3 gap-0.5;
 
   .num {
-    @apply text-2xl break-keep;
+    font-size: clamp(1.1rem, 1.7vw, 1.45rem);
+    line-height: 1.3;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .txt {
+    font-size: 0.84rem;
+    line-height: 1.35;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
 .rose-stat {
-  @apply py-3 gap-1;
+  flex-direction: row;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem;
 }
 
 .rose-stat-img {
-  width: 2.35rem;
-  height: 2.35rem;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex-shrink: 0;
   object-fit: contain;
   image-rendering: pixelated;
 }
 
 .rose-stat-label {
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   font-weight: 700;
   color: var(--color-article);
-  line-height: 1.2;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.rose-stat-sub {
+  font-size: 0.78rem;
+  color: var(--color-sub-text);
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .rose-stat {
+    flex-direction: column;
+    gap: 0.25rem;
+    text-align: center;
+
+    > div {
+      align-items: center;
+    }
+  }
 }
 
 .backup-reminder-bar {

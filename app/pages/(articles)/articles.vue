@@ -153,7 +153,7 @@ const totalSpend = $computed(() => {
   if (base.sbook.statistics?.length) {
     return msToHourMinute(total(base.sbook.statistics, 'spend'))
   }
-  return 0
+  return '0分钟'
 })
 const todayTotalSpend = $computed(() => {
   if (base.sbook.statistics?.length) {
@@ -164,7 +164,7 @@ const todayTotalSpend = $computed(() => {
       )
     )
   }
-  return 0
+  return '0分钟'
 })
 
 const totalDay = $computed(() => {
@@ -215,11 +215,11 @@ const { data: recommendBookList, isFetching } = useDictListJson(DICT_LIST.ARTICL
         />
         <Book v-else :is-add="true" @click="router.push('/book-list')" />
       </div>
-      <div class="flex-1">
-        <div class="flex justify-between items-start">
-          <div class="flex items-center min-w-0">
-            <div class="title mr-4 truncate">{{ $t('this_week_record') }}</div>
-            <div class="flex gap-4 color-gray">
+      <div class="flex-1 min-w-0">
+        <div class="flex flex-wrap justify-between items-center gap-y-2 gap-x-3">
+          <div class="flex flex-wrap items-center gap-y-2 min-w-0">
+            <div class="title mr-3 whitespace-nowrap">{{ $t('this_week_record') }}</div>
+            <div class="flex gap-1.5 sm:gap-2.5 shrink-0 color-gray">
               <div
                 class="w-6 h-6 md:w-8 md:h-8 rounded-md center text-sm md:text-base"
                 :class="
@@ -234,31 +234,31 @@ const { data: recommendBookList, isFetching } = useDictListJson(DICT_LIST.ARTICL
               </div>
             </div>
           </div>
-          <div class="flex gap-4 items-center" v-opacity="base.sbook.id">
-            <div class="color-link cursor-pointer" @click="router.push('/book-list')">{{ $t('change_book') }}</div>
+          <div class="flex gap-4 items-center shrink-0" v-opacity="base.sbook.id">
+            <div class="color-link cursor-pointer whitespace-nowrap" @click="router.push('/book-list')">{{ $t('change_book') }}</div>
           </div>
         </div>
-        <div class="flex flex-col sm:flex-row gap-3 items-center mt-3 gap-space w-full">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3 w-full">
           <div
-            class="w-full sm:flex-1 rounded-xl p-4 box-border relative bg-[var(--bg-history)] border border-[var(--color-line)]"
+            class="min-w-0 overflow-hidden rounded-xl p-3.5 sm:p-4 box-border relative bg-[var(--bg-history)] border border-[var(--color-line)]"
           >
-            <div class="color-[var(--color-select-bg)] text-xl font-bold">{{ todayTotalSpend }}</div>
-            <div class="color-[var(--color-sub-text)]">{{ $t('today_study_time') }}</div>
+            <div class="color-[var(--color-select-bg)] text-lg sm:text-xl font-bold whitespace-nowrap truncate tabular-nums" :title="String(todayTotalSpend)">{{ todayTotalSpend }}</div>
+            <div class="color-[var(--color-sub-text)] text-sm whitespace-nowrap truncate">{{ $t('today_study_time') }}</div>
           </div>
           <div
-            class="w-full sm:flex-1 rounded-xl p-4 box-border relative bg-[var(--bg-history)] border border-[var(--color-line)]"
+            class="min-w-0 overflow-hidden rounded-xl p-3.5 sm:p-4 box-border relative bg-[var(--bg-history)] border border-[var(--color-line)]"
           >
-            <div class="color-[var(--color-select-bg)] text-xl font-bold">{{ totalDay }}</div>
-            <div class="color-[var(--color-sub-text)]">{{ $t('total_study_days') }}</div>
+            <div class="color-[var(--color-select-bg)] text-lg sm:text-xl font-bold whitespace-nowrap truncate tabular-nums">{{ totalDay }}</div>
+            <div class="color-[var(--color-sub-text)] text-sm whitespace-nowrap truncate">{{ $t('total_study_days') }}</div>
           </div>
           <div
-            class="w-full sm:flex-1 rounded-xl p-4 box-border relative bg-[var(--bg-history)] border border-[var(--color-line)]"
+            class="min-w-0 overflow-hidden rounded-xl p-3.5 sm:p-4 box-border relative bg-[var(--bg-history)] border border-[var(--color-line)]"
           >
-            <div class="color-[var(--color-select-bg)] text-xl font-bold">{{ totalSpend }}</div>
-            <div class="color-[var(--color-sub-text)]">{{ $t('total_study_time') }}</div>
+            <div class="color-[var(--color-select-bg)] text-lg sm:text-xl font-bold whitespace-nowrap truncate tabular-nums" :title="String(totalSpend)">{{ totalSpend }}</div>
+            <div class="color-[var(--color-sub-text)] text-sm whitespace-nowrap truncate">{{ $t('total_study_time') }}</div>
           </div>
         </div>
-        <div class="flex gap-3 mt-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3 mt-3">
           <Progress
             class="w-full md:w-auto"
             size="large"
