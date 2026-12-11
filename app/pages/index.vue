@@ -27,7 +27,7 @@ const { applyTheme } = useTheme()
 const init = useInit()
 
 let ready = $ref(false)
-let activeTheme = $ref<ThemePreference>('paper')
+let activeTheme = $ref<ThemePreference>('sage')
 let skipWelcomeOnBoot = $ref(true)
 
 // type___ 填空动画：words -> roots -> scenes -> Scene（定格）
@@ -109,7 +109,7 @@ onBeforeMount(() => {
   }
 
   try {
-    activeTheme = normalizeTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'paper')
+    activeTheme = normalizeTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'sage')
     setTheme(activeTheme)
     const savedStartup = localStorage.getItem(STARTUP_PAGE_STORAGE_KEY)
     skipWelcomeOnBoot = savedStartup !== 'welcome'

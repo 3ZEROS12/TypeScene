@@ -7,9 +7,9 @@ const siteOrigin = String(runtimeConfig.public.origin || 'http://localhost:5567'
 
 if (import.meta.client) {
   try {
-    setTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'paper')
+    setTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'sage')
   } catch {
-    setTheme('paper')
+    setTheme('sage')
   }
 }
 
