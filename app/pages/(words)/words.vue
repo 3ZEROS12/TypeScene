@@ -61,6 +61,10 @@ import {
 import dayjs from 'dayjs'
 import { getActiveCustomFlowId, getUserFlow } from '@/core/composables/practice-words/practice-flow-runtime.ts'
 import { createStudyTask } from '@/core/composables/practice-words/study-task.ts'
+import { withAppBaseURL } from '@/core/utils/base-url.ts'
+import { getRoseStageByProgress } from '@/core/utils/roseBloom.ts'
+import { useExport } from '@/core/hooks/export.ts'
+import { evaluateBackupReminder, snoozeBackupReminder } from '@/core/utils/backupMeta.ts'
 
 const store = useBaseStore()
 const settingStore = useSettingStore()
@@ -385,6 +389,39 @@ const totalDay = $computed(() => {
   }
   return set.size
 })
+
+const todayWordsDone = $computed(() => {
+  const persistedWords = allWordStatistics
+    .filter(v => dayjs(v.startDate).isSame(dayjs(), 'day'))
+    .reduce((sum, item) => sum + (item.total || (item.new || 0) + (item.review || 0)), 0)
+  const cachedWords = todayCacheMs > 0 ? (practiceData.statStoreData?.inputWordNumber ?? 0) : 0
+  return persistedWords + cachedWords
+})
+
+const dailyWordGoal = $computed(() => Math.max(1, store.sdict?.perDayStudyNumber || 20))
+
+const todayRoseStage = $computed(() => {
+  const hasActivity = todayCacheMs > 0 || todayWordsDone > 0 || todayTotalSpend !== 0
+  return getRoseStageByProgress(todayWordsDone / dailyWordGoal, hasActivity)
+})
+
+const { loading: backupExportLoading, exportData } = useExport()
+let backupStateVersion = $ref(0)
+const fsrsCardCount = $computed(() => Object.keys(store.fsrsData ?? {}).length)
+const backupReminder = $computed(() => {
+  void backupStateVersion
+  return evaluateBackupReminder({ studyDays: totalDay, fsrsCount: fsrsCardCount })
+})
+
+async function handleBackupNow() {
+  await exportData()
+  backupStateVersion++
+}
+
+function handleSnoozeBackup() {
+  snoozeBackupReminder(7)
+  backupStateVersion++
+}
 
 const studyDayDialogTitle = $computed(() =>
   selectedStudyDateKey ? `${dayjs(selectedStudyDateKey).format('YYYY年M月D日')} 学习记录` : ''
@@ -823,10 +860,10 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div class="card flex flex-col md:flex-row gap-4 xl:gap-20 p-4 md:p-6">
+    <div class="card flex flex-col md:flex-row gap-4 xl:gap-16 p-4 md:p-6">
       <div class="flex-1 flex flex-col gap-3 min-w-0">
         <div class="title">统计</div>
-        <div class="flex gap-3 items-center w-full">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
           <div class="stat2">
             <div class="num">{{ todayTotalSpend }}</div>
             <div class="txt">{{ $t('today_study_time') }}</div>
@@ -838,6 +875,31 @@ onUnmounted(() => {
           <div class="stat2">
             <div class="num">{{ totalSpend }}</div>
             <div class="txt">{{ $t('total_study_time') }}</div>
+          </div>
+          <div class="stat2 rose-stat" :title="todayRoseStage.hint">
+            <img :src="withAppBaseURL(todayRoseStage.src)" :alt="todayRoseStage.label" class="rose-stat-img" />
+            <div class="rose-stat-label">{{ todayRoseStage.label }}</div>
+            <div class="txt text-xs">{{ todayWordsDone }} / {{ dailyWordGoal }} 词</div>
+          </div>
+        </div>
+        <div v-if="backupReminder.show" class="backup-reminder-bar">
+          <span class="backup-reminder-text">
+            已积累 {{ fsrsCardCount }} 条记忆记录{{
+              backupReminder.daysSinceBackup === null
+                ? '，尚未手动备份'
+                : `，距上次备份已过 ${backupReminder.daysSinceBackup} 天`
+            }}，清缓存或换设备前建议保存一份
+          </span>
+          <div class="backup-reminder-actions">
+            <button
+              type="button"
+              class="backup-reminder-btn is-primary"
+              :disabled="backupExportLoading"
+              @click="handleBackupNow"
+            >
+              {{ backupExportLoading ? '导出中...' : '立即备份' }}
+            </button>
+            <button type="button" class="backup-reminder-btn" @click="handleSnoozeBackup">7 天后再提醒</button>
           </div>
         </div>
       </div>
@@ -983,6 +1045,70 @@ onUnmounted(() => {
 
   .num {
     @apply text-2xl break-keep;
+  }
+}
+
+.rose-stat {
+  @apply py-3 gap-1;
+}
+
+.rose-stat-img {
+  width: 2.35rem;
+  height: 2.35rem;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.rose-stat-label {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-article);
+  line-height: 1.2;
+}
+
+.backup-reminder-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.85rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.6rem;
+  border: 1px dashed var(--color-line);
+  background: var(--color-second);
+  font-size: 0.78rem;
+  color: var(--color-sub-text);
+}
+
+.backup-reminder-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+.backup-reminder-btn {
+  padding: 0.18rem 0.55rem;
+  border-radius: 0.38rem;
+  border: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-sub-text);
+  font-size: 0.76rem;
+  cursor: pointer;
+
+  &.is-primary {
+    color: var(--color-article);
+    border-color: var(--color-select-bg);
+    font-weight: 600;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--color-third);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
   }
 }
 </style>

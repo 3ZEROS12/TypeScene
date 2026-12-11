@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch } from 'vue'
+import dayjs from 'dayjs'
 import { useSettingStore } from '@/core/stores/setting'
 import { getShortcutKey, useEventListener } from '@/core/hooks/event'
 import { checkAndUpgradeSaveDict, checkAndUpgradeSaveSetting, cloneDeep, isEmpty, loadJsLib } from '@/core/utils'
@@ -28,7 +29,8 @@ import WordSetting from '@/components/setting/WordSetting.vue'
 import SoundSetting from '@/components/setting/SoundSetting.vue'
 import { checkAndUpgradePracticeWordCache, PRACTICE_ARTICLE_CACHE, PRACTICE_WORD_CACHE } from '@/core/utils/cache'
 import { useDataSyncPersistence } from '@/core/composables/useDataSyncPersistence'
-import { restoreSceneStorageSnapshot } from '@/core/utils/scenes.ts'
+import { exportSceneStorageSnapshot, restoreSceneStorageSnapshot } from '@/core/utils/scenes.ts'
+import { formatBytes, getLastBackupAt, inspectStorageHealth, type StorageHealthInfo } from '@/core/utils/backupMeta.ts'
 import { setTheme } from '@/core/hooks/theme.ts'
 import { withAppBaseURL } from '@/core/utils/base-url.ts'
 import SettingItem from '@/components/setting/SettingItem.vue'
@@ -344,6 +346,60 @@ let configLoading = $ref(false)
 
 const { loading: exportLoading, exportData, getExportedData } = useExport()
 
+let storageHealth = $ref<StorageHealthInfo>({ persisted: 'unsupported', usageBytes: null, quotaBytes: null })
+let lastBackupAt = $ref<number | null>(null)
+let sceneEndingCount = $ref(0)
+
+async function refreshStorageHealth() {
+  lastBackupAt = getLastBackupAt()
+  try {
+    const snap = exportSceneStorageSnapshot()
+    sceneEndingCount = Object.values(snap.progress ?? {}).reduce(
+      (sum, list) => sum + (Array.isArray(list) ? list.length : 0),
+      0
+    )
+  } catch {
+    sceneEndingCount = 0
+  }
+  storageHealth = await inspectStorageHealth()
+}
+
+async function handleExportData() {
+  await exportData()
+  await refreshStorageHealth()
+}
+
+const persistedStatusLabel = $computed(() => {
+  if (storageHealth.persisted === 'granted') return '已获持久化保护'
+  if (storageHealth.persisted === 'ungranted') return '默认本地存储'
+  return '本地存储'
+})
+
+const storageUsageLabel = $computed(() => {
+  if (storageHealth.usageBytes === null) return persistedStatusLabel
+  return `${persistedStatusLabel} · 已用 ${formatBytes(storageHealth.usageBytes)}`
+})
+
+const lastBackupLabel = $computed(() => {
+  if (!lastBackupAt) return '尚未手动备份'
+  return dayjs(lastBackupAt).format('YYYY-MM-DD HH:mm')
+})
+
+const localRecordSummary = $computed(() => {
+  const fsrsCount = Object.keys(store.fsrsData ?? {}).length
+  const studyDaySet = new Set<string>()
+  for (const book of store.word.bookList ?? []) {
+    for (const stat of book.statistics ?? []) {
+      if (stat?.startDate) studyDaySet.add(dayjs(stat.startDate).format('YYYY-MM-DD'))
+    }
+  }
+  return `FSRS 记忆卡片 ${fsrsCount} 条 · 累计学习 ${studyDaySet.size} 天 · 情景结局解锁 ${sceneEndingCount} 个`
+})
+
+onMounted(() => {
+  refreshStorageHealth()
+})
+
 function upgradeImportedPracticeWordCache(data: BackupData['val']) {
   data[PRACTICE_WORD_CACHE.key] = checkAndUpgradePracticeWordCache(data[PRACTICE_WORD_CACHE.key], data.setting.val)
 }
@@ -590,7 +646,10 @@ let sbStatus = $ref(Supabase.getStatus())
 watch(
   () => activeTab.value,
   tab => {
-    if (tab === 'data') sbStatus = Supabase.getStatus()
+    if (tab === 'data') {
+      sbStatus = Supabase.getStatus()
+      refreshStorageHealth()
+    }
   }
 )
 
@@ -830,13 +889,39 @@ function disable360() {
           <!-- 5. 数据与备份 -->
           <div v-else-if="activeTab === 'data'" class="ts-setting-sections">
             <section class="ts-setting-group">
+              <div class="ts-setting-group-title">本地存储状态</div>
+              <div class="ts-setting-card">
+                <SettingItem
+                  title="存储位置与持久化"
+                  desc="所有词书、记忆曲线与情景进度均存在当前浏览器本地（IndexedDB）；网页版与 Windows 便携版可通过 .zip 备份互通"
+                >
+                  <span
+                    class="data-status-pill"
+                    :class="{ 'is-protected': storageHealth.persisted === 'granted' }"
+                  >
+                    {{ storageUsageLabel }}
+                  </span>
+                </SettingItem>
+
+                <SettingItem title="当前已保存记录" :desc="localRecordSummary" />
+
+                <SettingItem
+                  title="上次手动备份"
+                  desc="清空浏览器网站数据、使用无痕窗口或更换设备前，建议先导出一次备份"
+                >
+                  <span class="data-status-text">{{ lastBackupLabel }}</span>
+                </SettingItem>
+              </div>
+            </section>
+
+            <section class="ts-setting-group">
               <div class="ts-setting-group-title">本地备份与恢复</div>
               <div class="ts-setting-card">
                 <SettingItem
                   :title="$t('export_data_title')"
                   :desc="`${$t('data_saved_locally')}${$t('export_data_desc_suffix', { appName: APP_NAME })}（${$t('export_zip_hint')}）`"
                 >
-                  <BaseButton size="small" :loading="exportLoading" @click="exportData()">
+                  <BaseButton size="small" :loading="exportLoading" @click="handleExportData">
                     {{ $t('export_data_backup') }}
                   </BaseButton>
                 </SettingItem>
@@ -1184,6 +1269,29 @@ function disable360() {
 
     .legacy-tools-body {
       margin-top: 0.75rem;
+    }
+
+    .data-status-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid var(--color-line);
+      background: var(--color-second);
+      color: var(--color-sub-text);
+      font-size: 0.78rem;
+      white-space: nowrap;
+
+      &.is-protected {
+        color: var(--color-article);
+        border-color: var(--color-select-bg);
+      }
+    }
+
+    .data-status-text {
+      font-size: 0.82rem;
+      color: var(--color-sub-text);
+      white-space: nowrap;
     }
 
     .legacy-warning {

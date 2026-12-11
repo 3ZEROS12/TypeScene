@@ -31,6 +31,7 @@ const pidFile = path.join(root, '.dev.pid')
 const lockFile = path.join(root, '.launch.lock')
 const nuxtLockFile = path.join(root, '.nuxt', 'nuxt.lock')
 const metaFile = path.join(root, '.output', '.build-meta.json')
+const indexHtml = path.join(root, '.output', 'public', 'index.html')
 const entryHtml = path.join(root, '.output', 'public', '200.html')
 const serveEntry = path.join(root, 'scripts', 'serve.mjs')
 const PUBLIC_DUPLICATE_DIRS = ['dicts', 'list', 'sound', 'imgs', 'libs']
@@ -621,13 +622,32 @@ function readBuildMeta() {
   }
 }
 
+function isRootBaseBuild() {
+  for (const file of [indexHtml, entryHtml]) {
+    if (!existsSync(file)) return false
+    try {
+      const html = readFileSync(file, 'utf8')
+      if (!html.includes('baseURL:"/"')) return false
+      if (html.includes('baseURL:"/TypeScene') || html.includes('/TypeScene/_nuxt/')) return false
+    } catch {
+      return false
+    }
+  }
+  return true
+}
+
 async function ensureFreshBuild(hash) {
-  if (existsSync(entryHtml) && readBuildMeta() === hash) {
+  const rootBaseOk = isRootBaseBuild()
+  if (existsSync(entryHtml) && readBuildMeta() === hash && rootBaseOk) {
     log('构建产物已是最新，跳过 nuxt generate')
     return true
   }
 
-  log(existsSync(entryHtml) ? '构建产物已过期，开始 nuxt generate' : '缺少构建产物，开始 nuxt generate')
+  if (!rootBaseOk && existsSync(entryHtml)) {
+    log('检测到构建产物 baseURL 非根路径，重新执行 nuxt generate')
+  } else {
+    log(existsSync(entryHtml) ? '构建产物已过期，开始 nuxt generate' : '缺少构建产物，开始 nuxt generate')
+  }
   mkdirSync(logDir, { recursive: true })
   appendFileSync(buildLog, `\n[${new Date().toISOString()}] nuxt generate (fingerprint=${hash})\n`)
   const out = openSync(buildLog, 'a')
@@ -639,7 +659,12 @@ async function ensureFreshBuild(hash) {
         cwd: root,
         windowsHide: true,
         stdio: ['ignore', out, out],
-        env: { ...process.env, NODE_PATH: path.join(root, 'node_modules', '.pnpm', 'node_modules') },
+        env: {
+          ...process.env,
+          NUXT_APP_BASE_URL: '/',
+          ORIGIN: '',
+          NODE_PATH: path.join(root, 'node_modules', '.pnpm', 'node_modules'),
+        },
       })
     } catch (e) {
       appendFileSync(buildLog, `[spawn error] ${e && e.message ? e.message : e}\n`)
@@ -748,7 +773,7 @@ function launchServer() {
 async function main() {
   mkdirSync(logDir, { recursive: true })
 
-  if (await isHealthy(1_200)) {
+  if ((await isHealthy(1_200)) && isRootBaseBuild()) {
     log(`${url} 已在运行，直接打开浏览器`)
     openBrowser()
     return
@@ -757,7 +782,14 @@ async function main() {
   if (!(await acquireLaunchLock())) return
 
   try {
+    const hash = fingerprint()
     if (await isHealthy(1_200)) {
+      if (!isRootBaseBuild()) {
+        if (!(await ensureFreshBuild(hash)) || !isRootBaseBuild()) {
+          process.exitCode = 1
+          return
+        }
+      }
       log(`${url} 已在运行，直接打开浏览器`)
       openBrowser()
       return
@@ -768,7 +800,6 @@ async function main() {
       return
     }
 
-    const hash = fingerprint()
     if (!(await ensureFreshBuild(hash))) {
       process.exitCode = 1
       return

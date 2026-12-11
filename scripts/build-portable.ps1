@@ -17,18 +17,30 @@ $CscExe = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if ($Build) {
   Write-Host 'Running pnpm run generate...'
   Push-Location $RepoRoot
+  $prevBaseUrl = $env:NUXT_APP_BASE_URL
+  $prevOrigin = $env:ORIGIN
   try {
+    $env:NUXT_APP_BASE_URL = '/'
+    $env:ORIGIN = ''
     & pnpm run generate
     if ($LASTEXITCODE -ne 0) {
       throw "pnpm run generate failed with exit code $LASTEXITCODE"
     }
   } finally {
+    if ($null -eq $prevBaseUrl) { Remove-Item Env:NUXT_APP_BASE_URL -ErrorAction SilentlyContinue } else { $env:NUXT_APP_BASE_URL = $prevBaseUrl }
+    if ($null -eq $prevOrigin) { Remove-Item Env:ORIGIN -ErrorAction SilentlyContinue } else { $env:ORIGIN = $prevOrigin }
     Pop-Location
   }
 }
 
-if (-not (Test-Path (Join-Path $OutputPublic 'index.html'))) {
+$IndexHtmlPath = Join-Path $OutputPublic 'index.html'
+if (-not (Test-Path $IndexHtmlPath)) {
   throw "Static output missing at $OutputPublic. Run pnpm run generate or pass -Build."
+}
+
+$IndexHtmlContent = Get-Content -LiteralPath $IndexHtmlPath -Raw -Encoding UTF8
+if (-not $IndexHtmlContent.Contains('baseURL:"/"') -or $IndexHtmlContent.Contains('/TypeScene/_nuxt/')) {
+  throw "Static output at $IndexHtmlPath does not use root baseURL('/'). Refusing to package a subpath build."
 }
 
 $VerifyCssScript = Join-Path $PSScriptRoot 'verify-build-scoped-css.mjs'
@@ -126,7 +138,7 @@ TypeScene（Windows 绿色便携版）
 - 把整个解压目录交给你的 AI Agent（如 Claude Code / Cursor / Codex / Antigravity），直接说出需求（如“帮我配一本专业课词库”“把某件事写成 4 轮情景剧场”“帮我把默认配置改成夜间深炭护眼默写”），让它按 AGENTS.md 修改 app/ 里的 JSON 数据后刷新页面即可生效，无需重新编译。
 
 三、学习数据保存说明
-- 词书进度、生词本、情景素材本与护眼主题均保存在本地浏览器的存储空间（IndexedDB / localStorage）中，升级版本或重装前建议在「设置 -> 数据管理」导出一次本地备份。
+- 词书进度、生词本、情景素材本与护眼主题均保存在本地浏览器的存储空间（IndexedDB / localStorage）中，升级版本或重装前建议在「设置 -> 数据与备份」导出一次本地备份。
 
 四、开源协议与致谢
 - TypeScene 基于 zyronon/TypeWords (https://github.com/zyronon/TypeWords) 深度重构。

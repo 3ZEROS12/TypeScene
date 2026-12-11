@@ -5,6 +5,7 @@ import { APP_NAME, UPSTREAM_GITHUB } from '@/core/config/env.ts'
 import { withAppBaseURL } from '@/core/utils/base-url.ts'
 import { useInit } from '@/core/composables/useInit.ts'
 import useTheme, { normalizeTheme, setTheme, THEME_OPTIONS, THEME_STORAGE_KEY, type ThemePreference } from '@/core/hooks/theme.ts'
+import { ROSE_BLOOM_STAGES, getRoseStageByIndex } from '@/core/utils/roseBloom.ts'
 import { useSettingStore } from '@/core/stores/setting.ts'
 
 definePageMeta({ layout: 'empty' })
@@ -30,11 +31,16 @@ let ready = $ref(false)
 let activeTheme = $ref<ThemePreference>('sage')
 let skipWelcomeOnBoot = $ref(true)
 
-// type___ 填空动画：words -> roots -> scenes -> Scene（定格）
+// type___ 填空动画：words -> roots -> scenes -> Scene（定格），同步带动像素玫瑰五段绽放
 const TYPE_SEQUENCE = ['words', 'roots', 'scenes', 'Scene']
 let blankText = $ref('Scene')
 let isSettled = $ref(false)
+let roseStage = $ref(1)
+let rosePulse = $ref(false)
+const currentRose = $computed(() => getRoseStageByIndex(roseStage))
 let animTimer: ReturnType<typeof setTimeout> | null = null
+let roseReplayTimer: ReturnType<typeof setTimeout> | null = null
+let rosePulseTimer: ReturnType<typeof setTimeout> | null = null
 
 function clearAnimTimer() {
   if (animTimer) {
@@ -43,11 +49,57 @@ function clearAnimTimer() {
   }
 }
 
+function clearRoseTimers() {
+  if (roseReplayTimer) {
+    clearTimeout(roseReplayTimer)
+    roseReplayTimer = null
+  }
+  if (rosePulseTimer) {
+    clearTimeout(rosePulseTimer)
+    rosePulseTimer = null
+  }
+}
+
+function triggerRosePulse() {
+  if (rosePulseTimer) clearTimeout(rosePulseTimer)
+  rosePulse = false
+  requestAnimationFrame(() => {
+    rosePulse = true
+    rosePulseTimer = setTimeout(() => {
+      rosePulse = false
+      rosePulseTimer = null
+    }, 360)
+  })
+}
+
+function replayRoseBloom() {
+  clearRoseTimers()
+  if (import.meta.client && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    roseStage = 5
+    return
+  }
+  let step = 1
+  roseStage = step
+  const advance = () => {
+    step++
+    roseStage = step
+    if (step < 5) {
+      roseReplayTimer = setTimeout(advance, 240)
+    } else {
+      roseReplayTimer = null
+      triggerRosePulse()
+    }
+  }
+  roseReplayTimer = setTimeout(advance, 220)
+}
+
 function startTypeBlankAnimation() {
   clearAnimTimer()
+  clearRoseTimers()
   if (import.meta.client && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     blankText = 'Scene'
     isSettled = true
+    roseStage = 5
     return
   }
 
@@ -56,6 +108,7 @@ function startTypeBlankAnimation() {
   let deleting = false
   isSettled = false
   blankText = ''
+  roseStage = 1
 
   const step = () => {
     const target = TYPE_SEQUENCE[wordIndex]
@@ -65,8 +118,10 @@ function startTypeBlankAnimation() {
       charIndex++
       blankText = target.slice(0, charIndex)
       if (charIndex >= target.length) {
+        roseStage = Math.min(5, wordIndex + 2)
         if (isFinalWord) {
           isSettled = true
+          triggerRosePulse()
           return
         }
         deleting = true
@@ -119,6 +174,12 @@ onBeforeMount(() => {
 
 onMounted(async () => {
   if (!ready) return
+  if (import.meta.client) {
+    for (const s of ROSE_BLOOM_STAGES) {
+      const img = new Image()
+      img.src = withAppBaseURL(s.src)
+    }
+  }
   startTypeBlankAnimation()
   if (!settingStore.load) {
     await init()
@@ -129,6 +190,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   clearAnimTimer()
+  clearRoseTimers()
 })
 
 const themeButtons = THEME_OPTIONS.filter(opt => opt.value !== 'auto')
@@ -211,12 +273,21 @@ const modules = [
     <main class="welcome-main">
       <div class="hero-block">
         <div class="hero-eyebrow">
-          <img
-            :src="withAppBaseURL('/imgs/brand/pixel-rose.png')"
-            alt=""
-            aria-hidden="true"
-            class="hero-rose-mark"
-          />
+          <button
+            type="button"
+            class="hero-rose-btn"
+            :title="`点击重看绽放过程（当前：${currentRose.label}）`"
+            aria-label="重看像素玫瑰绽放动画"
+            @click="replayRoseBloom"
+          >
+            <img
+              :src="withAppBaseURL(currentRose.src)"
+              alt=""
+              aria-hidden="true"
+              class="hero-rose-mark"
+              :class="{ 'is-pulsing': rosePulse }"
+            />
+          </button>
           <span>纸墨护眼 · 本地离线 · 开箱即用</span>
         </div>
         <h1 class="type-blank-heading" aria-label="TypeScene">
@@ -417,16 +488,31 @@ const modules = [
   margin-bottom: 1rem;
 }
 
+.hero-rose-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
 .hero-rose-mark {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   object-fit: contain;
   image-rendering: pixelated;
   transition: transform 0.25s ease;
+
+  &.is-pulsing {
+    transform: scale(1.18);
+  }
 }
 
-.hero-block:hover .hero-rose-mark {
-  transform: rotate(-8deg) scale(1.06);
+.hero-rose-btn:hover .hero-rose-mark {
+  transform: rotate(-8deg) scale(1.08);
 }
 
 .type-blank-heading {

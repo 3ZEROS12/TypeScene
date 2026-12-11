@@ -18,6 +18,7 @@ import { ref } from 'vue'
 import { PRACTICE_ARTICLE_CACHE, PRACTICE_WORD_CACHE } from '../utils/cache'
 import { usePracticeArticlePersistence, usePracticeWordPersistence } from '../composables/usePracticePersistence.ts'
 import { exportSceneStorageSnapshot } from '../utils/scenes.ts'
+import { recordBackupExported } from '../utils/backupMeta.ts'
 import type { BackupData } from '../types'
 
 export function useExport() {
@@ -76,6 +77,7 @@ export function useExport() {
     try {
       const content = await buildExportZip()
       saveAs(content, fileName)
+      recordBackupExported()
       notice && Toast.success(notice)
       return content
     } catch (e: any) {
