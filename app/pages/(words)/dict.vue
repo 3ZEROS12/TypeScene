@@ -622,22 +622,26 @@ defineRender(() => {
     <BasePage>
       {showBookDetail.value ? (
         <div class="card mb-0 dict-detail-card flex flex-col">
-          <div class="dict-header flex justify-between items-center relative">
-            <BackIcon class="dict-back z-2" />
-            <div class="dict-title absolute page-title text-align-center w-full">{runtimeStore.editDict.name}</div>
-            <div class="dict-actions flex items-center flex-wrap gap-2">
+          <div class="dict-header flex justify-between items-center gap-3">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <BackIcon class="dict-back shrink-0" />
+              <div class="dict-title page-title truncate" title={runtimeStore.editDict.name}>
+                {runtimeStore.editDict.name}
+              </div>
+            </div>
+            <div class="dict-actions flex items-center flex-wrap gap-2 justify-end shrink-0">
               {!runtimeStore.editDict.custom && !runtimeStore.editDict.system && (
-                <div class="inline-flex items-center rounded border border-solid border-[var(--color-line)] bg-[var(--color-second)]/45 p-0.5 text-xs">
+                <div class="inline-flex items-center shrink-0 whitespace-nowrap rounded-md border border-solid border-[var(--color-item-border)] bg-[var(--color-second)]/45 p-0.5 text-xs">
                   <button
                     type="button"
-                    class={`px-2 py-1 rounded border-0 cursor-pointer ${runtimeStore.editDict.wordOrderMode !== 'shuffle' ? 'bg-[var(--bg-card-primary)] text-[var(--color-main)] font-semibold' : 'bg-transparent text-[var(--color-sub-text)]'}`}
+                    class={`px-2 py-1 rounded border-0 cursor-pointer whitespace-nowrap ${runtimeStore.editDict.wordOrderMode !== 'shuffle' ? 'bg-[var(--bg-card-primary)] text-[var(--color-main)] font-semibold' : 'bg-transparent text-[var(--color-sub-text)]'}`}
                     onClick={() => runtimeStore.editDict.wordOrderMode === 'shuffle' && toggleDictOrderMode('default')}
                   >
                     顺序
                   </button>
                   <button
                     type="button"
-                    class={`px-2 py-1 rounded border-0 cursor-pointer ${runtimeStore.editDict.wordOrderMode === 'shuffle' ? 'bg-[var(--bg-card-primary)] text-[var(--color-link)] font-semibold' : 'bg-transparent text-[var(--color-sub-text)]'}`}
+                    class={`px-2 py-1 rounded border-0 cursor-pointer whitespace-nowrap ${runtimeStore.editDict.wordOrderMode === 'shuffle' ? 'bg-[var(--bg-card-primary)] text-[var(--color-link)] font-semibold' : 'bg-transparent text-[var(--color-sub-text)]'}`}
                     onClick={() => runtimeStore.editDict.wordOrderMode !== 'shuffle' && toggleDictOrderMode('shuffle')}
                   >
                     持久乱序
@@ -646,7 +650,7 @@ defineRender(() => {
                     <button
                       type="button"
                       title="使用新随机种子重新洗牌"
-                      class="px-1.5 py-1 rounded border-0 bg-transparent text-[var(--color-link)] cursor-pointer"
+                      class="px-1.5 py-1 rounded border-0 bg-transparent text-[var(--color-link)] cursor-pointer whitespace-nowrap"
                       onClick={() => toggleDictOrderMode('shuffle', true)}
                     >
                       重洗
@@ -851,11 +855,12 @@ defineRender(() => {
         </div>
       ) : (
         <div class="card mb-0 dict-detail-card">
-          <div class="dict-header flex justify-between items-center relative">
-            <BackIcon class="dict-back z-2" onClick={formClose} />
-            <div class="dict-title absolute page-title text-align-center w-full">
+          <div class="grid grid-cols-[2.25rem_1fr_2.25rem] items-center gap-2">
+            <BackIcon class="dict-back" onClick={formClose} />
+            <div class="dict-title page-title text-center truncate">
               {isAdd ? $t('create_dict') : $t('edit_dict')}
             </div>
+            <div aria-hidden="true"></div>
           </div>
           <div class="center">
             <EditBook

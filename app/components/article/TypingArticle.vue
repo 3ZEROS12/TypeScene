@@ -830,6 +830,7 @@ const articleGlossMap = $computed(() => {
   return buildArticleGlossMap(props.article.sections, {
     simpleWords: store.simpleWords,
     namePatterns,
+    level: settingStore.articleGlossLevel,
   })
 })
 

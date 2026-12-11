@@ -90,6 +90,9 @@ export interface SettingState {
   showWordQuestion: boolean //显示单词选项
   alwaysShowNote: boolean //显示单词选项
   articleExtension: boolean // 文章练习：在行间以淡色微注标注生僻/进阶词释义
+  articleGlossLevel: 'standard' | 'dense' | 'advanced' // 文章微注覆盖密度：标准(初中+)/高频全注/进阶词(四六级+)
+  wordLoopShuffle: boolean // 每组跟写后进入即拼测试时打乱组内词序
+  wordLoopGroupSize: number // 跟写阶段每练多少词触发一次即拼测试
   sceneWordGloss: boolean // 情景实战：为英文内容词标注浅色首义微注
   sceneLiteralTrans: boolean // 情景实战：同时展示意译与字面直译双语对照
   sceneShowFormula: boolean // 情景实战：展示可泛化句式骨架与换词套用
@@ -137,8 +140,8 @@ export const getDefaultSettingState = (): SettingState => ({
   },
   showToolbar: true,
   showPanel: true,
-  sideExpand: true,
-  theme: 'paper',
+  sideExpand: false,
+  theme: 'sage',
   startupPage: 'last',
   shortcutKeyMap: cloneDeep(DefaultShortcutKeyMap),
   first: true,
@@ -191,6 +194,9 @@ export const getDefaultSettingState = (): SettingState => ({
   showWordQuestion: true,
   alwaysShowNote: true,
   articleExtension: true,
+  articleGlossLevel: 'standard',
+  wordLoopShuffle: true,
+  wordLoopGroupSize: 5,
   sceneWordGloss: true,
   sceneLiteralTrans: true,
   sceneShowFormula: true,

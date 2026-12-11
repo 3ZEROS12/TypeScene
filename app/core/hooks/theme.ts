@@ -17,22 +17,22 @@ export const THEME_STORAGE_KEY = 'typescene-theme'
 
 export const THEME_OPTIONS: ThemeOption[] = [
   {
-    value: 'paper',
-    label: '暖纸白',
-    hint: '低蓝光微暖纸面，默认护眼',
-    bg: '#F5F2EB',
-    card: '#FCFBF7',
-    ink: '#24221F',
-    accent: '#2F6F6D',
-  },
-  {
     value: 'sage',
     label: '护眼灰绿',
-    hint: '柔和鼠尾草灰绿，缓解长时阅读疲劳',
+    hint: '柔和鼠尾草灰绿，默认护眼，缓解长时阅读疲劳',
     bg: '#ECF2EC',
     card: '#F6F9F5',
     ink: '#1D2720',
     accent: '#2E6F5E',
+  },
+  {
+    value: 'paper',
+    label: '暖纸白',
+    hint: '低蓝光微暖纸面，温润舒目',
+    bg: '#F5F2EB',
+    card: '#FCFBF7',
+    ink: '#24221F',
+    accent: '#2F6F6D',
   },
   {
     value: 'dark',
@@ -46,11 +46,11 @@ export const THEME_OPTIONS: ThemeOption[] = [
   {
     value: 'auto',
     label: '跟随系统',
-    hint: '自动匹配系统深浅偏好（浅色对应暖纸白）',
-    bg: '#EFECE4',
-    card: '#FCFBF7',
-    ink: '#24221F',
-    accent: '#2F6F6D',
+    hint: '自动匹配系统深浅偏好（浅色对应护眼灰绿）',
+    bg: '#E3ECE4',
+    card: '#F6F9F5',
+    ink: '#1D2720',
+    accent: '#2E6F5E',
   },
 ]
 
@@ -62,11 +62,11 @@ const THEME_COLORS: Record<AppTheme, string> = {
 }
 
 export function normalizeTheme(val?: string | null): ThemePreference {
-  if (!val || val === 'light') return 'paper'
+  if (!val || val === 'light') return 'sage'
   if (val === 'paper' || val === 'sage' || val === 'dark' || val === 'auto') {
     return val
   }
-  return 'paper'
+  return 'sage'
 }
 
 export function resolveTheme(val?: string | null): AppTheme {
@@ -74,33 +74,33 @@ export function resolveTheme(val?: string | null): AppTheme {
   return pref === 'auto' ? getSystemTheme() : pref
 }
 
-// 获取系统主题（浅色默认映射为暖纸白）
+// 获取系统主题（浅色默认映射为护眼灰绿）
 export function getSystemTheme(): AppTheme {
-  if (import.meta.server) return 'paper'
+  if (import.meta.server) return 'sage'
   if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
     return 'dark'
   }
-  return 'paper'
+  return 'sage'
 }
 
-// 按暖纸白 -> 护眼灰绿 -> 柔雾深炭顺序循环切换
+// 按护眼灰绿 -> 暖纸白 -> 柔雾深炭顺序循环切换
 export function swapTheme(theme: AppTheme): AppTheme {
-  if (theme === 'paper') return 'sage'
-  if (theme === 'sage') return 'dark'
-  return 'paper'
+  if (theme === 'sage') return 'paper'
+  if (theme === 'paper') return 'dark'
+  return 'sage'
 }
 
 export function getThemeLabel(val?: string | null): string {
   const pref = normalizeTheme(val)
   const hit = THEME_OPTIONS.find(item => item.value === pref)
-  return hit ? hit.label : '暖纸白'
+  return hit ? hit.label : '护眼灰绿'
 }
 
 // 监听系统主题变化
 export function listenToSystemThemeChange(call: (theme: AppTheme) => void) {
   if (import.meta.server) return
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
-    call(e.matches ? 'dark' : 'paper')
+    call(e.matches ? 'dark' : 'sage')
   })
 }
 
@@ -146,7 +146,7 @@ export default function useTheme() {
     if (import.meta.client) {
       return resolveTheme(settingStore.theme)
     }
-    return 'paper'
+    return 'sage'
   }
 
   return {

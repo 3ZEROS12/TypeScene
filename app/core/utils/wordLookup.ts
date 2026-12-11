@@ -185,14 +185,25 @@ export function normalizeWordForLookup(raw: string): string[] {
   }
   if (lower.endsWith('ed') && lower.length > 3) {
     const base = lower.slice(0, -2)
-    push(base)
-    push(`${base}e`)
+    // 若去掉 -ed 后是“单短元音+单辅音”结尾（如 stared->star, hoped->hop），应优先还原为开音节加 -e（stare/hope）
+    if (/[^aeiou][aeiou][bcdfghjklmnpqrstvwxz]$/.test(base) && !DOUBLED_CONSONANT_RE.test(base)) {
+      push(`${base}e`)
+      push(base)
+    } else {
+      push(base)
+      push(`${base}e`)
+    }
     if (DOUBLED_CONSONANT_RE.test(base)) push(base.slice(0, -1))
   }
   if (lower.endsWith('ing') && lower.length > 4) {
     const base = lower.slice(0, -3)
-    push(base)
-    push(`${base}e`)
+    if (/[^aeiou][aeiou][bcdfghjklmnpqrstvwxz]$/.test(base) && !DOUBLED_CONSONANT_RE.test(base)) {
+      push(`${base}e`)
+      push(base)
+    } else {
+      push(base)
+      push(`${base}e`)
+    }
     if (base.endsWith('y') && base.length >= 2) push(`${base.slice(0, -1)}ie`)
     if (DOUBLED_CONSONANT_RE.test(base)) push(base.slice(0, -1))
   }

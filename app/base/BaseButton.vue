@@ -19,25 +19,58 @@ defineEmits(['click'])
       :class="[active && 'active', size, type, (disabled || loading) && 'disabled']"
     >
       <span :style="{ opacity: loading ? 0 : 1 }"><slot></slot></span>
-      <IconEosIconsLoading v-if="loading" class="loading" width="18" :color="type === 'info' ? '#000000' : '#ffffff'" />
+      <IconEosIconsLoading
+        v-if="loading"
+        class="loading"
+        width="18"
+        :color="type === 'info' || type === 'orange' ? 'var(--color-main-text)' : 'var(--btn-primary-text)'"
+      />
     </div>
   </Tooltip>
 </template>
 
 <style>
-:root {
-  --btn-primary: rgb(75, 85, 99);
-  --btn-primary-disabled: #90969e;
-  --btn-primary-hover: rgb(105, 121, 143);
-  --btn-info: white;
-  --btn-info-hover: #eaeaea;
-  --btn-orange: #facc15;
-  --btn-orange-hover: #bfac61;
+:root,
+html.paper {
+  --btn-primary: #2F6F6D;
+  --btn-primary-disabled: #9FB5B3;
+  --btn-primary-hover: #255A58;
+  --btn-primary-text: #FCFBF7;
+  --btn-info: var(--color-card-bg);
+  --btn-info-hover: var(--color-second);
+  --btn-info-border: var(--color-item-border);
+  --btn-info-border-hover: var(--color-sub-gray);
+  --btn-orange: #D9A234;
+  --btn-orange-hover: #C58F24;
+  --btn-orange-text: #1F1C16;
+}
+
+html.sage {
+  --btn-primary: #2E6F5E;
+  --btn-primary-disabled: #99B5AC;
+  --btn-primary-hover: #245A4C;
+  --btn-primary-text: #F6F9F5;
+  --btn-info: var(--color-card-bg);
+  --btn-info-hover: var(--color-second);
+  --btn-info-border: var(--color-item-border);
+  --btn-info-border-hover: var(--color-sub-gray);
+  --btn-orange: #D49D35;
+  --btn-orange-hover: #BF8B28;
+  --btn-orange-text: #1A231D;
 }
 
 html.dark {
-  --btn-info: #1b1b1b;
-  --btn-info-hover: #3a3a3a;
+  --btn-primary: #4E8B87;
+  --btn-primary-disabled: #3D4A4C;
+  --btn-primary-hover: #5E9E99;
+  --btn-primary-text: #F5F7FA;
+  --btn-info: var(--color-card-bg);
+  --btn-info-hover: var(--color-third);
+  --btn-info-border: var(--color-line);
+  --btn-info-border-hover: #4B5362;
+  --btn-orange: #C7963B;
+  --btn-orange-hover: #D6A549;
+  --btn-orange-text: #14171A;
 }
 </style>
 
@@ -51,26 +84,25 @@ html.dark {
   justify-content: center;
   outline: none;
   text-align: center;
-  transition: all 0.3s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s;
   user-select: none;
   vertical-align: middle;
   white-space: nowrap;
-  border-radius: 0.3rem;
+  border-radius: 0.45rem;
   padding: 0 0.9rem;
   font-size: 0.9rem;
   height: 2rem;
-  color: white;
+  color: var(--btn-primary-text);
 
   & + .base-button {
     margin-left: 1rem;
   }
 
   &.disabled {
-    opacity: 0.6;
+    opacity: 0.55;
     cursor: not-allowed;
     user-select: none;
     pointer-events: none;
-    color: rgba(#fff, 0.4);
   }
 
   .loading {
@@ -78,33 +110,35 @@ html.dark {
   }
 
   &.small {
-    border-radius: 0.3rem;
-    padding: 0 0.6rem;
-    height: 1.6rem;
+    border-radius: 0.38rem;
+    padding: 0 0.65rem;
+    height: 1.65rem;
     font-size: 0.8rem;
   }
 
   &.large {
     padding: 0 1.3rem;
-    height: 2.4rem;
-    font-size: 0.9rem;
-    border-radius: 0.5rem;
+    height: 2.45rem;
+    font-size: 0.92rem;
+    border-radius: 0.55rem;
   }
 
   & > span {
     line-height: 1;
-    transform: translateY(-5%);
+    transform: translateY(-3%);
 
     :deep(a) {
-      color: white;
+      color: inherit;
     }
   }
 
   &.primary {
     background: var(--btn-primary);
+    border: 1px solid transparent;
+    color: var(--btn-primary-text);
 
     &.disabled {
-      opacity: 1;
+      opacity: 0.72;
       background: var(--btn-primary-disabled);
     }
 
@@ -115,7 +149,17 @@ html.dark {
 
   &.info {
     background: var(--btn-info);
-    border: 1px solid var(--color-main-text);
+    border: 1px solid var(--btn-info-border);
+    color: var(--color-main-text);
+
+    &:hover:not(.disabled) {
+      background: var(--btn-info-hover);
+      border-color: var(--btn-info-border-hover);
+    }
+  }
+
+  &.text {
+    border: 1px solid var(--color-line);
     color: var(--color-main-text);
 
     &:hover:not(.disabled) {
@@ -123,27 +167,20 @@ html.dark {
     }
   }
 
-  &.text {
-    border: 1px solid var(--color-main-text);
-    color: var(--color-main-text);
-
-    &:hover:not(.disabled) {
-      background: var(--btn-info);
-    }
-  }
-
   &.orange {
     background: var(--btn-orange);
-    color: black;
+    border: 1px solid transparent;
+    color: var(--btn-orange-text);
+    font-weight: 600;
 
     &:hover:not(.disabled) {
       background: var(--btn-orange-hover);
-      color: rgba(0, 0, 0, 0.6);
+      color: var(--btn-orange-text);
     }
   }
 
   &.active {
-    opacity: 0.4;
+    opacity: 0.45;
   }
 }
 </style>

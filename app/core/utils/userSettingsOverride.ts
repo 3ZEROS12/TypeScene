@@ -50,6 +50,8 @@ export const USER_SETTINGS_SCALAR_RULES = {
   showMaskedRootClues: { type: 'boolean' },
   alwaysShowAllTrans: { type: 'boolean' },
   streamlinedNewWordFlow: { type: 'boolean' },
+  wordLoopShuffle: { type: 'boolean' },
+  wordLoopGroupSize: { type: 'number', min: 2, max: 20, integer: true },
   showWordQuestion: { type: 'boolean' },
   alwaysShowNote: { type: 'boolean' },
 
@@ -64,6 +66,7 @@ export const USER_SETTINGS_SCALAR_RULES = {
   articleSoundVolume: { type: 'number', min: 0, max: 100 },
   articleSoundSpeed: { type: 'number', min: 0.5, max: 2 },
   articleExtension: { type: 'boolean' },
+  articleGlossLevel: { type: 'enum', values: ['standard', 'dense', 'advanced'] as const },
 
   // 情景实战
   sceneWordGloss: { type: 'boolean' },

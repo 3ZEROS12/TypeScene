@@ -54,8 +54,8 @@ const searchList = computed<any[]>(() => {
 <template>
   <BasePage>
     <div class="card min-h-50" v-loading="isFetching">
-      <div class="flex items-center relative gap-2">
-        <BackIcon class="z-2" @Click="router.back" />
+      <div class="flex items-center gap-2">
+        <BackIcon class="shrink-0" @Click="router.back" />
         <div class="flex flex-1 gap-4" v-if="showSearchInput">
           <BaseInput
             prefix-icon
@@ -67,9 +67,9 @@ const searchList = computed<any[]>(() => {
           />
           <BaseButton @click="((showSearchInput = false), (searchKey = ''))">{{ $t('cancel') }}</BaseButton>
         </div>
-        <div class="py-1 flex flex-1 justify-end" v-else>
-          <span class="page-title absolute w-full center">{{ $t('book_list') }}</span>
-          <BaseIcon @click="showSearchInput = true" class="z-1">
+        <div class="py-1 flex flex-1 items-center gap-2 min-w-0" v-else>
+          <span class="page-title flex-1 text-center truncate">{{ $t('book_list') }}</span>
+          <BaseIcon @click="showSearchInput = true" class="shrink-0">
             <IconFluentSearch24Regular />
           </BaseIcon>
         </div>

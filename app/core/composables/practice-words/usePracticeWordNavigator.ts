@@ -158,14 +158,40 @@ export function createPracticeWordNavigator(deps: NavigatorDeps) {
     nodeWorkingWords = [...words]
   }
 
+  function getEffectiveGroupSize(phase: PracticePhaseDefinition): number {
+    const raw = Number(settingStore.wordLoopGroupSize)
+    if (Number.isFinite(raw) && raw >= 2 && raw <= 20) {
+      return Math.floor(raw)
+    }
+    return phase.wordAdvance.groupSize ?? GROUP_SIZE
+  }
+
+  function shuffleDistinct(words: Word[]): Word[] {
+    if (words.length <= 1) return [...words]
+    const originalKeys = words.map(w => w.word)
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const candidate = shuffle([...words])
+      if (candidate.some((w, i) => w.word !== originalKeys[i])) {
+        return candidate
+      }
+    }
+    return [...words.slice(1), words[0]!]
+  }
+
   // ─── wordLoop 子步骤推进 ──────────────────────────────────────────────────────
   function enterLoop(startIndex: number, endIndex: number, subStepIndex = 0) {
     const previousWord = deps.getCurrentWord()
+    const data = deps.getPracticeData()
+    if (subStepIndex === 0 && settingStore.wordLoopShuffle && endIndex > startIndex) {
+      const slice = data.words.slice(startIndex, endIndex + 1)
+      const shuffled = shuffleDistinct(slice)
+      data.words.splice(startIndex, slice.length, ...shuffled)
+    }
     activeCursor.value = {
       ...activeCursor.value,
       loop: { startIndex, endIndex, subStepIndex },
     }
-    deps.getPracticeData().index = startIndex
+    data.index = startIndex
 
     // 切回组头后若还是同一个 Word 引用（典型场景为 groupSize=1），props.word
     // 不会触发子组件的 watch，需要显式重置。事件必须等 Vue 刷新 practiceType
@@ -229,7 +255,7 @@ export function createPracticeWordNavigator(deps: NavigatorDeps) {
 
   function runWordAdvance(phase: PracticePhaseDefinition) {
     if (phase.wordAdvance.type === 'wordLoop') {
-      runWordLoop(phase, phase.wordAdvance.groupSize)
+      runWordLoop(phase, getEffectiveGroupSize(phase))
     } else {
       deps.getPracticeData().index++
     }
@@ -408,7 +434,7 @@ export function createPracticeWordNavigator(deps: NavigatorDeps) {
     // ── 情形 1：wordLoop 主阶段词表自然结束，最后一组尚未进入 loop 子步骤 ──
     // 该判断必须早于 wrongWordClear 完成判断，否则错词清空 action 自己的尾组 loop 会被绕过。
     if (!ignoreLoop && ownerPhase.wordAdvance.type === 'wordLoop' && data.words.length > 0 && data.index < data.words.length) {
-      const groupSize = ownerPhase.wordAdvance.groupSize ?? GROUP_SIZE
+      const groupSize = getEffectiveGroupSize(ownerPhase)
       const endIndex = data.index
       const groupStart = Math.floor(endIndex / groupSize) * groupSize
       const subSteps = ownerPhase.wordAdvance.subSteps

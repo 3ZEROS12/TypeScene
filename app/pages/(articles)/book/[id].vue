@@ -329,12 +329,14 @@ function play(sentence: Sentence, onEnd: () => void) {
       class="bg-second w-full 3xl:w-7/10 2xl:w-8/10 xl:w-full 2xl:card 2xl:h-[97vh] h-full p-3 box-border overflow-hidden mb-0"
     >
       <div class="flex box-border flex-col h-full" v-if="showBookDetail" v-loading="loading">
-        <div class="dict-header flex justify-between items-center relative">
-          <div class="flex gap-space">
-            <BackIcon class="dict-back z-2" />
-            <div class="dict-title text-2xl text-align-center">{{ runtimeStore.editDict.name }}</div>
+        <div class="dict-header flex justify-between items-center gap-3">
+          <div class="flex items-center gap-space min-w-0 flex-1">
+            <BackIcon class="dict-back shrink-0" />
+            <div class="dict-title text-2xl text-left truncate" :title="runtimeStore.editDict.name">
+              {{ runtimeStore.editDict.name }}
+            </div>
           </div>
-          <div class="dict-actions flex">
+          <div class="dict-actions flex items-center gap-2 shrink-0">
             <BaseButton v-if="runtimeStore.editDict.custom && runtimeStore.editDict.url" type="info" @click="reset">
               {{ $t('restore_default') }}
             </BaseButton>

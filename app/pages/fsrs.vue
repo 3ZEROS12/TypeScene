@@ -175,20 +175,20 @@ async function resetWordCard(word: string) {
     <div class="card flex flex-col gap-5 color-main">
       <!-- 顶部导航 -->
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <BackIcon />
-          <div>
-            <div class="page-title">记忆曲线与复习规划</div>
-            <div class="text-xs text-[var(--color-sub-text)] mt-0.5">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <BackIcon class="shrink-0" />
+          <div class="min-w-0">
+            <div class="page-title truncate">记忆曲线与复习规划</div>
+            <div class="text-xs text-[var(--color-sub-text)] mt-0.5 truncate">
               FSRS-6 按天调度 · 当日到期词按提取概率 R 由低到高优先安排复习
             </div>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
           <div class="inline-flex rounded-lg border border-solid border-[var(--color-line)] p-0.5 bg-[var(--color-second)]/40">
             <button
               type="button"
-              class="fsrs-pill-btn"
+              class="fsrs-pill-btn whitespace-nowrap"
               :class="{ active: scope === 'all' }"
               @click="scope = 'all'"
             >
@@ -197,8 +197,9 @@ async function resetWordCard(word: string) {
             <button
               v-if="hasCurrentDict"
               type="button"
-              class="fsrs-pill-btn"
+              class="fsrs-pill-btn max-w-48 truncate"
               :class="{ active: scope === 'current' }"
+              :title="`当前：${store.sdict.name}`"
               @click="scope = 'current'"
             >
               当前：{{ store.sdict.name }}
@@ -299,7 +300,12 @@ async function resetWordCard(word: string) {
           </div>
         </div>
 
-        <Empty v-if="pagedRows.length === 0" />
+        <div v-if="pagedRows.length === 0" class="flex flex-col items-center gap-3 py-6">
+          <Empty />
+          <BaseButton v-if="rows.length === 0" type="primary" @click="router.push('/words')">
+            去单词页开始学习
+          </BaseButton>
+        </div>
 
         <div v-else class="overflow-x-auto">
           <table class="w-full text-sm border-collapse">
@@ -325,7 +331,7 @@ async function resetWordCard(word: string) {
                   <span class="fsrs-badge" :class="`state-${row.stateKey}`">{{ row.stateLabel }}</span>
                 </td>
                 <td class="py-2.5 pr-3 tabular-nums">
-                  <span :class="row.retrievability < 0.8 ? 'text-amber-700 font-medium' : ''">
+                  <span :class="row.retrievability < 0.8 ? 'fsrs-risk-text font-medium' : ''">
                     {{ Math.round(row.retrievability * 100) }}%
                   </span>
                 </td>
@@ -422,5 +428,13 @@ async function resetWordCard(word: string) {
     color: var(--color-link);
     background: color-mix(in srgb, var(--color-link) 8%, transparent);
   }
+}
+
+.fsrs-risk-text {
+  color: #b45309;
+}
+
+:global(html.dark) .fsrs-risk-text {
+  color: #e6a84c;
 }
 </style>

@@ -49,9 +49,28 @@ const settingStore = useSettingStore()
       <div class="ts-setting-card">
         <SettingItem
           title="精简说文记忆流"
-          desc="智能模式下保留「跟写 + 7词即拼 + 最终默写」，跳过冗余的整轮盲听打字以提升专注效率"
+          :desc="`智能模式下保留「跟写 + ${settingStore.wordLoopGroupSize}词即拼 + 最终默写」，跳过冗余的整轮盲听打字以提升专注效率`"
         >
           <Switch v-model="settingStore.streamlinedNewWordFlow" />
+        </SettingItem>
+
+        <SettingItem
+          title="每组即拼词数"
+          desc="每跟写完一组词后立即进入遮罩拼写巩固；推荐 5 词，短时记忆负担适中且反馈及时"
+        >
+          <RadioGroup v-model="settingStore.wordLoopGroupSize">
+            <Radio :value="3" size="default">3 词</Radio>
+            <Radio :value="5" size="default">5 词(推荐)</Radio>
+            <Radio :value="7" size="default">7 词</Radio>
+            <Radio :value="10" size="default">10 词</Radio>
+          </RadioGroup>
+        </SettingItem>
+
+        <SettingItem
+          title="分组即拼乱序测试"
+          desc="进入每组遮罩拼写测试时自动打乱本组词序，避免靠先后位置顺推"
+        >
+          <Switch v-model="settingStore.wordLoopShuffle" />
         </SettingItem>
 
         <SettingItem :title="$t('word_repeat_setting')">

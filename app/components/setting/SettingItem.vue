@@ -73,6 +73,8 @@ defineProps<{
 
 .setting-item__control {
   flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   justify-content: flex-end;
   align-items: center;

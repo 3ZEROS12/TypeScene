@@ -112,15 +112,15 @@ watch(dict_list, val => {
 <template>
   <BasePage>
     <div class="card min-h-200 dict-list-page" v-loading="isFetching">
-      <div class="flex items-center relative gap-2 header-section">
-        <BackIcon class="z-2" @click="router.back" />
+      <div class="flex items-center gap-2 header-section">
+        <BackIcon class="shrink-0" @click="router.back" />
         <div class="flex flex-1 gap-4" v-if="showSearchInput">
           <BaseInput clearable placeholder="请输入词典名称/缩写/类别" v-model="searchKey" class="flex-1" autofocus />
           <BaseButton @click="((showSearchInput = false), (searchKey = ''))">{{ $t('cancel') }}</BaseButton>
         </div>
-        <div class="py-1 flex flex-1 justify-end" v-else>
-          <span class="page-title absolute w-full center">{{ $t('dict_list') }}</span>
-          <BaseIcon :title="$t('search')" @click="showSearchInput = true" class="z-1" icon="fluent:search-24-regular">
+        <div class="py-1 flex flex-1 items-center gap-2 min-w-0" v-else>
+          <span class="page-title flex-1 text-center truncate">{{ $t('dict_list') }}</span>
+          <BaseIcon :title="$t('search')" @click="showSearchInput = true" class="shrink-0" icon="fluent:search-24-regular">
             <IconFluentSearch24Regular />
           </BaseIcon>
         </div>
@@ -173,7 +173,7 @@ watch(dict_list, val => {
         }
       }
 
-      .py-1.flex.flex-1.justify-end {
+      .py-1.flex.flex-1 {
         width: 100%;
 
         .page-title {
@@ -209,7 +209,7 @@ watch(dict_list, val => {
         }
       }
 
-      .py-1.flex.flex-1.justify-end {
+      .py-1.flex.flex-1 {
         .page-title {
           font-size: 1rem;
         }

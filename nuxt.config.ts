@@ -57,8 +57,14 @@ export default defineNuxtConfig({
       title: 'TypeScene — 纸墨护眼英语学习工具', // default fallback title
       htmlAttrs: {
         lang: 'zh-CN',
+        class: 'sage',
       },
-      meta: [{ name: 'theme-color', content: '#F5F2EB' }],
+      meta: [{ name: 'theme-color', content: '#ECF2EC' }],
+      script: [
+        {
+          innerHTML: `(function(){try{var k='typescene-theme';var r=localStorage.getItem(k);var t=(r==='paper'||r==='sage'||r==='dark'||r==='auto')?r:'sage';if(t==='auto'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'sage';}var c=document.documentElement.classList;c.remove('light','paper','sage','dark');c.add(t);}catch(e){}})();`,
+        },
+      ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: withBaseURL('/favicon.svg', appBaseURL) },
         { rel: 'icon', type: 'image/x-icon', href: withBaseURL('/favicon.ico', appBaseURL) },

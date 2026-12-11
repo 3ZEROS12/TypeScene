@@ -1,5 +1,5 @@
 <template>
-  <div class="flex gap-5" v-bind="$attrs">
+  <div class="flex flex-wrap gap-x-4 gap-y-2" v-bind="$attrs">
     <slot/>
   </div>
 </template>

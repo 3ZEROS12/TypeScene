@@ -192,7 +192,7 @@ watch(
           ],
         })
         const r = localStorage.getItem('tour-guide')
-        if (settingStore.first && !r && !isMobile()) tour.start()
+        if (settingStore.first && !r && !isMobile() && document.querySelector('#step1')) tour.start()
       }, 500)
     }
   }),
@@ -599,7 +599,7 @@ onUnmounted(() => {
               <span> {{ store.sdict?.lastLearnIndex }} / {{ store.sdict.length }} 词</span>
             </div>
           </div>
-          <div class="flex items-center mt-4 gap-4">
+          <div class="flex flex-wrap items-center mt-4 gap-2.5">
             <BaseButton type="info" size="small" @click="router.push('/dict-list')">
               <div class="center gap-1">
                 <IconFluentArrowSwap20Regular />
@@ -620,11 +620,11 @@ onUnmounted(() => {
             </PopConfirm>
             <div
               v-if="store.sdict.id"
-              class="inline-flex items-center rounded border border-solid border-[var(--color-line)] bg-[var(--color-second)]/45 p-0.5 text-xs"
+              class="inline-flex items-center shrink-0 whitespace-nowrap rounded-md border border-solid border-[var(--color-item-border)] bg-[var(--color-second)]/45 p-0.5 text-xs h-[1.65rem] box-border"
             >
               <button
                 type="button"
-                class="px-2 py-1 rounded border-0 cursor-pointer transition-colors"
+                class="px-2 py-0.5 rounded border-0 cursor-pointer transition-colors whitespace-nowrap"
                 :class="
                   store.sdict.wordOrderMode !== 'shuffle'
                     ? 'bg-[var(--bg-card-primary)] text-[var(--color-main)] font-semibold'
@@ -636,7 +636,7 @@ onUnmounted(() => {
               </button>
               <button
                 type="button"
-                class="px-2 py-1 rounded border-0 cursor-pointer transition-colors"
+                class="px-2 py-0.5 rounded border-0 cursor-pointer transition-colors whitespace-nowrap"
                 :class="
                   store.sdict.wordOrderMode === 'shuffle'
                     ? 'bg-[var(--bg-card-primary)] text-[var(--color-link)] font-semibold'
@@ -650,7 +650,7 @@ onUnmounted(() => {
                 v-if="store.sdict.wordOrderMode === 'shuffle'"
                 type="button"
                 title="使用新随机种子重新洗牌"
-                class="px-1.5 py-1 rounded border-0 bg-transparent text-[var(--color-link)] cursor-pointer center"
+                class="px-1.5 py-0.5 rounded border-0 bg-transparent text-[var(--color-link)] cursor-pointer center"
                 @click="applyWordOrder('shuffle', true)"
               >
                 <IconFluentArrowShuffle16Regular class="text-sm" />
@@ -670,26 +670,38 @@ onUnmounted(() => {
         </div>
       </div>
       <div class="flex-1 mt-4 md:mt-0" :class="!store.sdict.id && 'opacity-30 cursor-not-allowed'">
-        <div class="flex justify-between">
-          <div class="flex items-center gap-2">
-            <div class="p-2 center rounded-full bg-[var(--color-second)] border border-[var(--color-line)]">
-              <IconFluentStar20Filled class="text-lg color-amber" />
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="p-1.5 center rounded-full bg-[var(--color-second)] border border-[var(--color-line)] shrink-0">
+              <IconFluentStar20Filled class="text-base color-amber" />
             </div>
-            <div class="text-xl font-bold">
+            <div class="text-lg font-bold whitespace-nowrap shrink-0">
               {{ isSaveData ? $t('last_task') : $t('today_task') }}
             </div>
-            <span class="color-link cursor-pointer" v-if="store.sdict.id" @click="showPracticeWordListDialog = true">{{
-              $t('word_list')
-            }}</span>
-            <span class="color-link cursor-pointer ml-1 text-sm" @click="router.push('/fsrs')">记忆曲线</span>
-            <!--            <span class="color-link cursor-pointer ml-2" @click="nav('/practice-flow-editor', {})">流程编排</span>-->
+            <span
+              class="text-sm color-link cursor-pointer whitespace-nowrap shrink-0 hover:underline"
+              v-if="store.sdict.id"
+              @click="showPracticeWordListDialog = true"
+            >
+              {{ $t('word_list') }}
+            </span>
+            <span
+              v-if="store.sdict.id"
+              class="text-xs text-[var(--color-sub-text)] select-none"
+            >·</span>
+            <span
+              class="text-sm color-link cursor-pointer whitespace-nowrap shrink-0 hover:underline"
+              @click="router.push('/fsrs')"
+            >
+              记忆曲线
+            </span>
           </div>
-          <div class="flex gap-1 items-center" v-if="store.sdict.id">
-            {{ $t('daily_goal') }}
-            <div class="bg-third color-[var(--color-select-bg)] px-2 h-10 flex center text-2xl font-bold rounded">
+          <div class="flex gap-1.5 items-center shrink-0 whitespace-nowrap text-sm text-[var(--color-sub-text)]" v-if="store.sdict.id">
+            <span>{{ $t('daily_goal') }}</span>
+            <div class="bg-[var(--color-second)] border border-solid border-[var(--color-line)] color-[var(--color-select-bg)] px-2 h-8 flex center text-lg font-bold rounded-md tabular-nums">
               {{ store.sdict.id ? store.sdict.perDayStudyNumber : 0 }}
             </div>
-            {{ $t('words_count') }}
+            <span>词</span>
             <PopConfirm
               :disabled="!isSaveData"
               title="当前存在未完成的学习任务，修改会重新生成学习任务，是否继续？"
