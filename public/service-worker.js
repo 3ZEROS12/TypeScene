@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'typescene-cache-'
-const CACHE_NAME = `${CACHE_PREFIX}v1`
+const CACHE_NAME = `${CACHE_PREFIX}v2`
 
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting())
@@ -47,7 +47,15 @@ async function cacheFirst(request) {
 
 async function networkFirst(request, isNavigation) {
   try {
-    const response = await fetch(request)
+    let fetchTarget = request
+    if (isNavigation) {
+      try {
+        fetchTarget = new Request(request, { cache: 'no-cache' })
+      } catch {
+        fetchTarget = request
+      }
+    }
+    const response = await fetch(fetchTarget)
     if (response && response.ok && response.type === 'basic') {
       const cache = await caches.open(CACHE_NAME)
       cache.put(request, response.clone()).catch(() => {})

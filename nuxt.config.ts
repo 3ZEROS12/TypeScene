@@ -86,6 +86,11 @@ export default defineNuxtConfig({
     '/book/nce4': { prerender: true },
   },
   vite: {
+    vue: {
+      features: {
+        componentIdGenerator: 'filepath',
+      },
+    },
     plugins: [
       Components({
         resolvers: [

@@ -47,6 +47,9 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm run generate
 
+      - name: Verify scoped CSS hashes
+        run: node scripts/verify-build-scoped-css.mjs .output/public/_nuxt
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

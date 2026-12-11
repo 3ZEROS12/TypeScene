@@ -31,6 +31,15 @@ if (-not (Test-Path (Join-Path $OutputPublic 'index.html'))) {
   throw "Static output missing at $OutputPublic. Run pnpm run generate or pass -Build."
 }
 
+$VerifyCssScript = Join-Path $PSScriptRoot 'verify-build-scoped-css.mjs'
+if (-not (Test-Path $VerifyCssScript)) {
+  throw "Scoped CSS verification script missing at $VerifyCssScript"
+}
+& node $VerifyCssScript (Join-Path $OutputPublic '_nuxt')
+if ($LASTEXITCODE -ne 0) {
+  throw "Scoped CSS verification failed with exit code $LASTEXITCODE"
+}
+
 if (-not (Test-Path $CscExe)) {
   throw ".NET C# compiler not found at $CscExe"
 }

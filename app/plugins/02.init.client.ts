@@ -3,6 +3,10 @@ import VueVirtualScroller from 'vue-virtual-scroller'
 import { withAppBaseURL } from '@/core/utils/base-url'
 
 export default defineNuxtPlugin(async nuxtApp => {
+  if (navigator.storage?.persist) {
+    navigator.storage.persist().catch(() => {})
+  }
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker
