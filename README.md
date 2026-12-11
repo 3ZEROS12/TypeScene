@@ -155,7 +155,7 @@ TypeScene 不在页面里强塞调用第三方 API 的聊天窗，而是将源�
 <summary>随仓数据清单、版权边界与已知限制</summary>
 
 - **开源与私有用书分轨**：GNU GPL v3.0 仅覆盖软件代码与本项目原创内容。公开仓库与公开发行包仅随附原创情景（10 幕）、情绪词典（200 词）、词根库（5,514 词）、7 本自编文章与上游原有基础示例（`CET4_T`、`NCE_1`），**不包含任何商业出版词书、教材原文或付费音频**。自用合法词库请挂载在未追踪的叠加清单 `list/*.local.json`（由 `app/core/utils/dictList.ts` 自动合并），详见 [`docs/DATA_SOURCES.md`](./docs/DATA_SOURCES.md)。
-- **外部联网边界**：唯一外部联网请求为单词与例句发音调用有道在线语音接口（`dict.youdao.com/dictvoice`）。无账号强制登录、无行为追踪，进度默认保存在本机浏览器 IndexedDB / localStorage（支持「设置 → 数据管理」导出 `.zip`/`.json` 备份；存储键保留 `type-words-*` / `typing-word-*` 以兼容上游旧存档）。
+- **外部联网边界**：唯一外部联网请求为单词与例句发音调用有道在线语音接口（`dict.youdao.com/dictvoice`）。无账号强制登录、无行为追踪，进度默认保存在本机浏览器 IndexedDB / localStorage（支持「设置 → 数据与备份」导出 `.zip`/`.json` 备份；存储键保留 `type-words-*` / `typing-word-*` 以兼容上游旧存档）。
 - **查词索引来源说明**：公开仓库附带的精简索引 `lookup_index.json`（仅保留词头、音标与简短释义，已剥离例句与短语）整理自前期本地词库，后续计划切换为基于 MIT 许可的 [ECDICT](https://github.com/skywind3000/ECDICT) 重新生成。
 - **便携版平台**：单文件启动器（`TypeScene.exe`）仅针对 Windows 提供；macOS / Linux 用户可直接使用在线 PWA 或本地 `pnpm run generate` + `node scripts/serve.mjs`。
 

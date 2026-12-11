@@ -1,7 +1,7 @@
 import { queryWord } from '../apis/words.ts'
 import { AppEnv } from '../config/env.ts'
 import { useBaseStore } from '../stores/base.ts'
-import { withAppBaseURL } from './base-url.ts'
+import { isLocalRuntimeHost, withAppBaseURL } from './base-url.ts'
 import type { Word } from '../types/types.ts'
 
 const lookupCache = new Map<string, Word | null>()
@@ -250,7 +250,10 @@ function wordRichness(word: Word): number {
 
 async function loadLocalWordIndex() {
   if (typeof window === 'undefined' || typeof fetch !== 'function') return
-  for (const indexPath of ['/dicts/en/word/lookup_index.local.json', '/dicts/en/word/lookup_index.json']) {
+  const indexPaths = isLocalRuntimeHost()
+    ? ['/dicts/en/word/lookup_index.local.json', '/dicts/en/word/lookup_index.json']
+    : ['/dicts/en/word/lookup_index.json']
+  for (const indexPath of indexPaths) {
     try {
       const res = await fetch(withAppBaseURL(indexPath))
       if (!res.ok) continue

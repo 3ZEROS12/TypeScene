@@ -249,7 +249,7 @@ const modules = [
       <div class="startup-toggle-row">
         <label class="startup-checkbox">
           <input type="checkbox" :checked="skipWelcomeOnBoot" @change="toggleAutoEnter" />
-          <span>下次启动直接进入上次学习页（可在「设置 → 通用设置」随时改回）</span>
+          <span>下次启动直接进入上次学习页（可在「设置 → 外观与通用」随时改回）</span>
         </label>
       </div>
     </main>
@@ -401,6 +401,9 @@ const modules = [
 
 .hero-block {
   margin-bottom: 2.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .hero-eyebrow {

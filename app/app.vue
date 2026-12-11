@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { setTheme, THEME_STORAGE_KEY } from '@/core/hooks/theme.ts'
+import { withAppBaseURL } from '@/core/utils/base-url.ts'
 
 const route = useRoute()
 const runtimeConfig = useRuntimeConfig()
@@ -13,7 +14,10 @@ if (import.meta.client) {
   }
 }
 
-const canonicalURL = $computed(() => new URL(route.path, `${siteOrigin}/`).toString())
+const canonicalURL = $computed(() => {
+  const effectiveOrigin = import.meta.client ? window.location.origin : siteOrigin
+  return new URL(withAppBaseURL(route.path), `${effectiveOrigin}/`).toString()
+})
 
 const nonIndexableRoutePrefixes = [
   '/fsrs',

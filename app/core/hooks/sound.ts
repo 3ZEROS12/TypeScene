@@ -3,6 +3,7 @@ import { useSettingStore } from '../stores/setting'
 import { ref } from 'vue'
 
 import { ENV, PronunciationApi, SoundFileOptions } from '../config/env'
+import { withAppBaseURL } from '@/core/utils/base-url.ts'
 import { Toast } from '@/base'
 
 /**
@@ -58,7 +59,7 @@ export function useSound(audioSrcList?: string[], audioFileLength?: number) {
     if (audioFileLength2) audioLength.value = audioFileLength2
     audioList.value = []
     for (let i = 0; i < audioLength.value; i++) {
-      audioSrcList2.map(src => audioList.value.push(new Audio(ENV.RESOURCE_URL + src)))
+      audioSrcList2.map(src => audioList.value.push(new Audio(withAppBaseURL(ENV.RESOURCE_URL + src))))
     }
     index.value = 0
   }
@@ -581,7 +582,8 @@ export function useTTsPlayAudio() {
 }
 
 export function usePlayAudio(url: string) {
-  void new Audio(url).play().catch(() => {})
+  const resolvedUrl = url.startsWith('/') ? withAppBaseURL(url) : url
+  void new Audio(resolvedUrl).play().catch(() => {})
 }
 
 export function getAudioFileUrl(name: string) {

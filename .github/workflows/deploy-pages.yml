@@ -44,6 +44,7 @@ jobs:
       - name: Build static site
         env:
           NUXT_APP_BASE_URL: ${{ steps.pages.outputs.base_path || '/' }}
+          ORIGIN: https://3zeros12.github.io
           NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm run generate
 

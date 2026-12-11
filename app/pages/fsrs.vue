@@ -133,7 +133,7 @@ const sevenDayBuckets = computed(() => {
     }
   }
   const max = Math.max(1, ...counts)
-  const labels = ['今天(含逾期)', '明天', '+2天', '+3天', '+4天', '+5天', '+6天']
+  const labels = ['今天', '明天', '+2天', '+3天', '+4天', '+5天', '+6天']
   return counts.map((count, idx) => ({
     label: labels[idx],
     count,
@@ -253,7 +253,10 @@ async function resetWordCard(word: string) {
                 :style="{ height: `${item.heightPct}%` }"
               ></div>
             </div>
-            <div class="text-xs text-[var(--color-sub-text)] text-center whitespace-nowrap">{{ item.label }}</div>
+            <div
+              class="text-xs text-[var(--color-sub-text)] text-center whitespace-nowrap"
+              :title="item.isToday ? '今天（含逾期）' : item.label"
+            >{{ item.label }}</div>
           </div>
         </div>
       </div>

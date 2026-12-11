@@ -25,7 +25,8 @@ import { withAppBaseURL } from '@/core/utils/base-url.ts'
       <div class="about-block">
         <div class="about-block-title">核心重构</div>
         <ul>
-          <li><strong>三套护眼配色</strong>：暖纸白、护眼灰绿与低对比柔雾深炭，减少长时间刷词刺眼感。</li>
+          <li><strong>三套护眼配色</strong>：护眼灰绿（默认）、暖纸白与低对比柔雾深炭，减少长时间刷词刺眼感。</li>
+          <li><strong>FSRS-6 科学记忆曲线 + 持久真乱序</strong>：按天稳定调度、防雪崩抖动与 7 天复习看板，刷新不还原词序。</li>
           <li><strong>说文构词联动</strong>：5,514 条词根词缀拆解、跨词书同族线索提示，以及核心释义优先展示。</li>
           <li><strong>行间生僻词微注</strong>：文章练习在长难词上方淡色标注释义，不打断行文视线。</li>
           <li><strong>情景剧场 + 情绪词典</strong>：4–5 轮分支对话与动态结局判定，配合地道口语输出词表。</li>

@@ -30,6 +30,7 @@ import { checkAndUpgradePracticeWordCache, PRACTICE_ARTICLE_CACHE, PRACTICE_WORD
 import { useDataSyncPersistence } from '@/core/composables/useDataSyncPersistence'
 import { restoreSceneStorageSnapshot } from '@/core/utils/scenes.ts'
 import { setTheme } from '@/core/hooks/theme.ts'
+import { withAppBaseURL } from '@/core/utils/base-url.ts'
 import SettingItem from '@/components/setting/SettingItem.vue'
 import { Supabase } from '@/core/utils/supabase.ts'
 import BackupGateDialog from '@/components/dialog/BackupGateDialog.vue'
@@ -566,7 +567,7 @@ async function onSbFirstSyncChoice(action: 'push_local' | 'pull_remote') {
 
 function transferOk() {
   setTimeout(() => {
-    window.location.href = '/words'
+    window.location.href = withAppBaseURL('/words')
   }, 1500)
 }
 
@@ -676,7 +677,7 @@ function removeSbConfig() {
       sbStatus = { status: 'idle', statusMessage: undefined }
       Toast.success(t('clear_success'))
       setTimeout(() => {
-        location.href = '/words'
+        location.href = withAppBaseURL('/words')
       }, 1000)
     }
   })

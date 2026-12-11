@@ -80,6 +80,7 @@ export default defineNuxtConfig({
     '/scenes': { ssr: false },
     '/setting': { ssr: false },
     '/help': { ssr: false },
+    '/fsrs': { ssr: false },
     '/book/nce1': { prerender: true },
     '/book/nce2': { prerender: true },
     '/book/nce3': { prerender: true },

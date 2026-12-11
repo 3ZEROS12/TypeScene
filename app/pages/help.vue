@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onUnmounted, ref } from 'vue'
 import { BaseButton, BasePage, Collapse, Toast } from '@/base'
 import { APP_NAME, UPSTREAM_GITHUB } from '@/core/config/env.ts'
 import ConflictNoticeText from '@/components/dialog/ConflictNoticeText.vue'
@@ -17,7 +18,7 @@ const agentPromptRecipes = [
     title: '1. 让 AI 帮我配一本专属词库',
     tag: '词库扩展',
     prompt:
-      '请先读取 AGENTS.md 和 docs/agent/dicts.md，围绕“计算机保研英语面试与高频项目表达”为我创建一本 30 词的词库，写入 dicts/en/word/ 并登记到 list/word.json，然后运行 validate-custom 校验脚本确认无误。',
+      '请先读取 AGENTS.md 和 docs/agent/dicts.md，围绕“计算机保研英语面试与高频项目表达”为我创建一本 30 词的词库，写入 dicts/en/word/ 并登记到 list/word.local.json，然后运行 validate-custom 校验脚本确认无误。',
   },
   {
     id: 'scene',
@@ -35,10 +36,30 @@ const agentPromptRecipes = [
   },
 ]
 
-async function copyAgentPrompt(promptText: string) {
+const copiedRecipeId = ref<string | null>(null)
+let copyResetTimer: ReturnType<typeof setTimeout> | null = null
+
+onUnmounted(() => {
+  if (copyResetTimer) {
+    clearTimeout(copyResetTimer)
+    copyResetTimer = null
+  }
+})
+
+function markCopied(recipeId: string) {
+  copiedRecipeId.value = recipeId
+  if (copyResetTimer) clearTimeout(copyResetTimer)
+  copyResetTimer = setTimeout(() => {
+    copiedRecipeId.value = null
+    copyResetTimer = null
+  }, 1500)
+}
+
+async function copyAgentPrompt(recipeId: string, promptText: string) {
   try {
     if (navigator?.clipboard?.writeText) {
       await navigator.clipboard.writeText(promptText)
+      markCopied(recipeId)
       Toast.success('已复制示例指令，直接粘贴发给你的 AI Agent 即可')
       return
     }
@@ -53,6 +74,7 @@ async function copyAgentPrompt(promptText: string) {
   textarea.select()
   document.execCommand('copy')
   document.body.removeChild(textarea)
+  markCopied(recipeId)
   Toast.success('已复制示例指令，直接粘贴发给你的 AI Agent 即可')
 }
 </script>
@@ -82,7 +104,7 @@ async function copyAgentPrompt(promptText: string) {
               '核心义优先：默认以大字展示最常用义，低频或偏门延伸义自动折叠；如需一次看全，可在「设置 → 单词设置」中开启“总是展开全部次要释义”。',
               '说文与同族线索：释义下方会平铺展示词根拆解、核心画面与跨词书同族词，点击同族词即可弹出即时查词浮层，不打断当前节奏。',
               '默写不剧透线索：在闭眼/默写阶段仍可查看概念与语素含义提示（不暴露英文拼写），也可按需在设置中关闭。',
-              '精简记忆流与复习比：智能模式默认使用「跟写 + 7词即拼 + 最终默写」；复习词比例、跟写遍数和“无到期词时随机复习”均可到「设置 → 单词设置 / 记忆曲线」调节。',
+              '精简记忆流与复习比：智能模式默认使用「跟写 + 默认 5 词乱序即拼（支持 3 / 5 / 7 / 10 词可调）+ 最终默写」；复习词比例、跟写遍数和“无到期词时随机复习”均可到「设置 → 单词设置 / 记忆曲线」调节。',
             ]"
           />
 
@@ -91,7 +113,7 @@ async function copyAgentPrompt(promptText: string) {
           <Collapse
             q="文章模块：行间微注、点词查词与原声音频在哪控制？"
             :a="[
-              '行间生僻词微注：阅读与打字时，长难词上方会自动浮现淡色小字释义（默写模式或代码类文章自动隐藏）；可在「设置 → 文章设置」一键开关。',
+              '行间生僻词微注：阅读与打字时，长难词上方会自动浮现淡色小字释义（默写模式或代码类文章自动隐藏）；默认「标准辅助」仅过滤约 600 个基础常用词，贴合初中+阅读，可在「设置 → 文章设置」切换高频全注或仅进阶词。',
               '查词与右键菜单：任意点击英文单词即可弹出释义并跟读；右键单词或句子可从当前词开始练习、单独朗读或加入收藏词书。',
               '原声音频与功能按钮：为避免底部工具栏遮挡正文，文章练习的功能键（目录、默写、译文、下句、重播、练习设置）全部收纳在左侧边栏下方；若当前文章自带原声音频，点击左侧「音频」按钮即可按需展开或收起悬浮音频条。',
             ]"
@@ -117,10 +139,10 @@ async function copyAgentPrompt(promptText: string) {
           <Collapse
             q="三套纸墨护眼配色有什么区别，如何切换？"
             :a="[
-              '暖纸白（默认）：微暖米白纸张配深碳墨字，消除纯白 #FFFFFF 长时间注视导致的眩光。',
-              '护眼灰绿：低饱和鼠尾草豆沙绿纸底配深林青字，适合白天自然光下长时段刷词精读。',
+              '护眼灰绿（默认）：低饱和鼠尾草豆沙绿纸底配深林青字，适合白天自然光下长时段刷词精读。',
+              '暖纸白：微暖米白纸张配深碳墨字，消除纯白 #FFFFFF 长时间注视导致的眩光。',
               '柔雾深炭：低对比暖灰深炭配柔雾灰白文字，夜灯环境不刺眼、不泛光晕。',
-              '切换方式：点击学习主页面右上角主题图标、按快捷键（默认 Ctrl+Q），或前往「设置 → 通用设置」随时切换。',
+              '切换方式：点击学习主页面右上角主题图标、按快捷键（默认 Ctrl+Q），或前往「设置 → 外观与通用」随时切换。',
             ]"
           />
 
@@ -130,7 +152,7 @@ async function copyAgentPrompt(promptText: string) {
             q="如何跳过欢迎页直接学习，或随时回到极简欢迎页？"
             :a="[
               '默认设置是「继续上次学习」，每次打开 TypeScene 会直接跳转回你上次停留的单词、文章或场景主页。',
-              '如果你想改成固定进入某一个模块，或每次都先看极简欢迎页，可前往「设置 → 通用设置 → 启动页偏好」切换。',
+              '如果你想改成固定进入某一个模块，或每次都先看极简欢迎页，可前往「设置 → 外观与通用 → 启动页偏好」切换。',
               '在任何页面点击左侧导航栏左上角的 t_ TypeScene 标志，都可随时返回欢迎页。',
             ]"
           />
@@ -166,9 +188,9 @@ async function copyAgentPrompt(promptText: string) {
           <Collapse
             q="单词发音、TTS 音色、文章朗读和按键音效在哪里调整？"
             :a="[
-              '在「设置 → 声音设置」可以调节全局总音量与总倍速，也可展开分别微调单词、例句、文章朗读、键盘音效与对错提示音。',
+              '在「设置 → 声音与音效」可以调节全局总音量与总倍速，也可展开分别微调单词、例句、文章朗读、键盘音效与对错提示音。',
               '练习单词或文章时，无需离开当前进度，直接点击左侧边栏功能区中的「音效」或「练习设置」即可就地弹窗修改。',
-              '若例句朗读没有声音，请检查「声音设置 → 单词与例句发音 → TTS 语音」中是否选中了可用的本地英文语音。',
+              '若例句朗读没有声音，请检查「声音与音效 → 单词与例句发音 → TTS 语音」中是否选中了可用的本地英文语音。',
             ]"
           />
 
@@ -197,7 +219,9 @@ async function copyAgentPrompt(promptText: string) {
                 <span class="agent-recipe-title">{{ recipe.title }}</span>
                 <div class="agent-recipe-actions">
                   <span class="agent-recipe-tag">{{ recipe.tag }}</span>
-                  <BaseButton size="small" type="info" @click="copyAgentPrompt(recipe.prompt)">复制指令</BaseButton>
+                  <BaseButton size="small" type="info" @click="copyAgentPrompt(recipe.id, recipe.prompt)">
+                    {{ copiedRecipeId === recipe.id ? '已复制 ✓' : '复制指令' }}
+                  </BaseButton>
                 </div>
               </div>
               <p class="agent-recipe-prompt">{{ recipe.prompt }}</p>
@@ -223,7 +247,7 @@ async function copyAgentPrompt(promptText: string) {
             q="如何防止学习记录丢失，以及在多台电脑之间迁移数据？"
             :a="[
               '请注意防丢风险：360 等清理软件一键清除浏览器垃圾、使用无痕/隐私窗口关闭浏览器，或 C 盘空间耗尽，都可能抹掉本地浏览器存储。',
-              '建议每隔一周前往「设置 → 数据管理」点击「导出数据」，保存 .json 或 .zip 备份包（含自定义音频与情景进度/素材本）。在另一台设备同入口点击「导入数据」即可完整恢复。',
+              '建议每隔一周前往「设置 → 数据与备份」点击「导出数据」，保存 .json 或 .zip 备份包（含自定义音频与情景进度/素材本）。在另一台设备同入口点击「导入数据」即可完整恢复。',
             ]"
           />
 

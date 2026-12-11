@@ -111,3 +111,9 @@ export function withAppBaseURL(path: string = '', baseURL: string = getAppBaseUR
 export function toSiteURL(path: string, origin: string, baseURL: string = getAppBaseURL()) {
   return new URL(withAppBaseURL(path, baseURL), origin).toString()
 }
+
+export function isLocalRuntimeHost(): boolean {
+  if (typeof window === 'undefined') return false
+  const host = window.location.hostname
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === ''
+}

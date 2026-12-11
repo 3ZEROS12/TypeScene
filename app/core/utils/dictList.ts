@@ -1,4 +1,5 @@
 import { ref, type Ref } from 'vue'
+import { isLocalRuntimeHost } from './base-url.ts'
 import { resourceWrap } from './index'
 
 function toLocalOverlayPath(path: string): string {
@@ -45,9 +46,10 @@ function mergeDictLists(baseList: any[], localList: any[]): any[] {
  */
 export async function fetchDictListJson<T = any>(path: string): Promise<T[]> {
   const localPath = toLocalOverlayPath(path)
+  const shouldProbeLocal = isLocalRuntimeHost() && localPath !== path
   const [baseRes, localList] = await Promise.all([
     fetch(resourceWrap(path)),
-    localPath !== path ? fetchJsonArray(localPath) : Promise.resolve(null),
+    shouldProbeLocal ? fetchJsonArray(localPath) : Promise.resolve(null),
   ])
 
   const baseData = baseRes.ok ? await baseRes.json().catch(() => []) : []

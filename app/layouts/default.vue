@@ -117,6 +117,11 @@ function onMouseLeave() {
             <IconFluentPin20Regular v-else class="flex-shrink-0 -transform-rotate-45" />
           </BaseIcon>
         </div>
+        <div v-else class="collapsed-logo-wrap">
+          <NuxtLink to="/?welcome=1" class="collapsed-logo-badge" title="回到 TypeScene 欢迎页">
+            <i class="badge-t">t</i><i class="badge-u">_</i>
+          </NuxtLink>
+        </div>
         <NuxtLink to="/words" class="row">
           <IconFluentTextUnderlineDouble20Regular />
           <span>{{ $t('words') }}</span>
@@ -241,6 +246,46 @@ function onMouseLeave() {
 
     &::-webkit-scrollbar {
       display: none;
+    }
+  }
+
+  .collapsed-logo-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 0.45rem;
+  }
+
+  .collapsed-logo-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.95rem;
+    height: 1.95rem;
+    border-radius: 0.45rem;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-item-border);
+    font-family: var(--word-font-family);
+    font-size: 0.96rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    text-decoration: none;
+    transition: border-color 0.15s ease;
+
+    i {
+      font-style: normal;
+    }
+
+    .badge-t {
+      color: var(--color-article);
+    }
+
+    .badge-u {
+      color: var(--color-select-bg);
+    }
+
+    &:hover {
+      border-color: var(--color-select-bg);
     }
   }
 

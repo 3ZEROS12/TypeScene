@@ -418,6 +418,18 @@ function pickPreferredTrans(
 }
 
 /**
+ * 修正精简索引首义中明显脱离常见语境的释义（如 private->二等兵、solar->屋顶室）
+ */
+const COMMON_GLOSS_CORRECTIONS: Record<string, string> = {
+  private: '私人的',
+  solar: '太阳能的',
+  renewable: '可再生的',
+  electricity: '电力',
+  straight: '径直',
+  shift: '转变',
+}
+
+/**
  * 为生僻词/进阶词提取简短核心中文释义（理想 2-5 字，最长 6 字），适合放在行间窄空隙中。
  */
 export function extractShortGloss(
@@ -425,6 +437,11 @@ export function extractShortGloss(
   surfaceToken: string,
   posHints?: PosHint[]
 ): string | null {
+  const corrected =
+    COMMON_GLOSS_CORRECTIONS[stripWordPunctuation(surfaceToken).toLowerCase()] ??
+    COMMON_GLOSS_CORRECTIONS[stripWordPunctuation(word.word || '').toLowerCase()]
+  if (corrected) return corrected
+
   const rawCn = pickPreferredTrans(word, surfaceToken, posHints)
   if (!rawCn) return null
 
