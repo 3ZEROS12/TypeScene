@@ -1,10 +1,32 @@
 #!/usr/bin/env python3
-"""Build a unified, compact lookup & glossary index (lookup_index.json) for TypeScene."""
+"""Build a unified, compact lookup & glossary index (lookup_index.json) for TypeScene.
+
+公开索引 `lookup_index.json` 仅由以下可开源分发来源生成：
+  * MIT 许可的 ECDICT（https://github.com/skywind3000/ECDICT）ecdict.csv
+  * 仓库自有词库 CET4_T.json / WPME_Roots.json
+  * 下方人工校准的 CURATED_PRIMARY_TRANS
+
+可选本地叠加索引 `lookup_index.local.json` 会把本机私有词库（Oxford5000、IELTS_3_T、
+Longman_Communication_3000 等）合并进公开索引，并保留短语/例句；该文件已被 .gitignore 排除。
+
+用法：
+  python scripts/build-lookup-index.py                # 生成公开索引（发现本机私有词书时同时生成 local）
+  python scripts/build-lookup-index.py --local        # 强制生成 lookup_index.local.json
+  python scripts/build-lookup-index.py --no-local     # 仅生成公开索引
+  python scripts/build-lookup-index.py --ecdict PATH  # 指定 ECDICT csv 路径
+
+ECDICT csv 查找顺序：--ecdict、环境变量 ECDICT_CSV、$TEMP/ecdict-src/ecdict.csv。
+"""
 
 from __future__ import annotations
 
+import argparse
+import csv
 import json
+import os
 import re
+import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -12,7 +34,16 @@ WORD_DICT_DIR = ROOT / 'public' / 'dicts' / 'en' / 'word'
 OUT_FILE = WORD_DICT_DIR / 'lookup_index.json'
 LOCAL_OUT_FILE = WORD_DICT_DIR / 'lookup_index.local.json'
 
-SOURCE_FILES = [
+ECDICT_URL = 'https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv'
+
+# 公开索引始终合并的仓库自有词库
+OWN_PUBLIC_FILES = [
+    'CET4_T.json',
+    'WPME_Roots.json',
+]
+
+# 本机私有词库（存在时合并进 lookup_index.local.json）
+LOCAL_SOURCE_FILES = [
     'WPME_Roots.json',
     'Oxford5000.json',
     'IELTS_3_T.json',
@@ -21,6 +52,49 @@ SOURCE_FILES = [
     'CET4_T.json',
     'Longman_Communication_3000.json',
 ]
+LOCAL_COMMON_FILE = 'Longman_Communication_3000.json'
+
+# ECDICT 选词阈值：Oxford 3000 / 柯林斯星级 / 考试标签 / BNC+FRQ 词频前 1.5 万
+ECDICT_EXAM_TAGS = {'zk', 'gk', 'cet4', 'cet6', 'ky', 'ielts', 'toefl', 'gre'}
+ECDICT_SELECT_RANK = 15000
+ECDICT_COMMON_RANK = 2500
+MAX_SENSES_PER_WORD = 6
+MAX_CN_LENGTH = 72
+
+WORD_RE = re.compile(r"^[a-z]+(?:'[a-z]+)?$")
+HYPHEN_RE = re.compile(r'^[a-z]+(?:-[a-z]+)+$')
+
+# 全大写但应保留的常见缩写（其余全大写条目如 AA/ABC/ADA 视为缩写垃圾并跳过）
+ACRONYMS_KEEP = {
+    'ok', 'tv', 'cd', 'cd-rom', 'aids', 'id', 'dna', 'rna', 'us', 'uk', 'un', 'eu',
+    'ceo', 'pdf', 'url', 'faq', 'diy', 'gps', 'it',
+}
+
+ECDICT_POS_MAP = {
+    'n': 'n.',
+    'v': 'v.',
+    'vt': 'vt.',
+    'vi': 'vi.',
+    'a': 'adj.',
+    'adj': 'adj.',
+    'adv': 'adv.',
+    'ad': 'adv.',
+    'int': 'int.',
+    'interj': 'int.',
+    'prep': 'prep.',
+    'pron': 'pron.',
+    'conj': 'conj.',
+    'num': 'num.',
+    'art': 'art.',
+    'aux': 'aux.',
+    'abbr': 'abbr.',
+    'pl': 'n.',
+    'na': 'n.',
+    'vbl': 'v.',
+    'det': 'det.',
+}
+ECDICT_POS_RE = re.compile(r'^([A-Za-z]+)\.\s*')
+ECDICT_DOMAIN_RE = re.compile(r'^\[[^\]]+\]\s*')
 
 PUNCT_RE = re.compile(r"^[^a-zA-Z]+|[^a-zA-Z]+$")
 BROKEN_CN_RE = re.compile(r'的问句时|只能用be|【同根】|【派生】')
@@ -182,6 +256,8 @@ CURATED_PRIMARY_TRANS: dict[str, list[dict]] = {
     'quit': [{'cn': '退出，放弃，停止', 'pos': 'v.', 'frequency': 2}],
     'desk': [{'cn': '书桌；办公桌；前台', 'pos': 'n.', 'frequency': 2}],
     'delivery': [{'cn': '外卖，递送，交付', 'pos': 'n.', 'frequency': 2}],
+    'according': [{'cn': '按照，根据（常用于 according to）', 'pos': 'prep.', 'frequency': 2}],
+    'staring': [{'cn': '盯着看，凝视（stare 的现在分词）', 'pos': 'v.', 'frequency': 2}, {'cn': '凝视的，瞪大眼睛的', 'pos': 'adj.', 'frequency': 1}],
 }
 
 
@@ -194,6 +270,126 @@ def clean_cn_text(raw_cn: str) -> str:
         prefix = EMBEDDED_POS_SPLIT_RE.split(cn, maxsplit=1)[0].strip(' ,;；，、')
         cn = prefix
     return cn.strip()
+
+
+def normalize_cn_punctuation(text: str) -> str:
+    cn = (text or '').strip()
+    cn = cn.replace('...', '…').replace('……', '…')
+    cn = re.sub(r'\s*[,，]\s*', '，', cn)
+    cn = re.sub(r'\s*;\s*', '；', cn)
+    cn = re.sub(r'，+', '，', cn)
+    cn = re.sub(r'^[，；、。.\s]+|[，；、。.\s]+$', '', cn)
+    return cn.strip()
+
+
+def truncate_cn(cn: str, limit: int = MAX_CN_LENGTH) -> str:
+    if len(cn) <= limit:
+        return cn
+    cut = cn[:limit]
+    idx = max(cut.rfind('，'), cut.rfind('；'), cut.rfind('、'))
+    if idx >= max(6, limit // 3):
+        cut = cut[:idx]
+    return cut.rstrip('，；、 ') + '…'
+
+
+def normalize_phonetic(raw: str) -> str:
+    p = (raw or '').strip()
+    if not p:
+        return ''
+    p = p.replace("'", 'ˈ').replace(':', 'ː').replace('ә', 'ə').replace(',', 'ˌ')
+    p = p.replace('^', '').strip()
+    return p
+
+
+def parse_ecdict_translation(raw: str) -> list[dict]:
+    """把 ECDICT translation 字段（多行词性释义）转为 TypeScene trans 数组。"""
+    lines = [ln.strip() for ln in re.split(r'(?:\\r)?\\n|\r?\n', raw or '') if ln.strip()]
+    regular: list[tuple[str | None, str]] = []
+    domain_only: list[tuple[str | None, str]] = []
+    for line in lines:
+        line = line.replace('\r', '').strip()
+        if not line:
+            continue
+        pos: str | None = None
+        rest = line
+        m = ECDICT_POS_RE.match(line)
+        if m:
+            mapped = ECDICT_POS_MAP.get(m.group(1).lower())
+            if mapped:
+                pos = mapped
+                rest = line[m.end():].strip()
+        has_domain = False
+        if rest.startswith('['):
+            dm = ECDICT_DOMAIN_RE.match(rest)
+            if dm:
+                has_domain = True
+                rest = rest[dm.end():].strip()
+        if not rest:
+            continue
+        cn = clean_cn_text(rest)
+        if not cn:
+            continue
+        if has_domain:
+            domain_only.append((pos, cn))
+        else:
+            regular.append((pos, cn))
+
+    chosen = regular if regular else domain_only
+    out: list[dict] = []
+    seen: set[tuple[str | None, str]] = set()
+    for pos, cn in chosen:
+        cn = truncate_cn(normalize_cn_punctuation(cn))
+        if not cn:
+            continue
+        dedup_key = (pos, cn)
+        if dedup_key in seen:
+            continue
+        seen.add(dedup_key)
+        if len(out) >= MAX_SENSES_PER_WORD:
+            break
+        entry: dict = {'cn': cn}
+        if pos:
+            entry['pos'] = pos
+        if len(out) < 2:
+            entry['frequency'] = 2
+        elif len(out) < 4:
+            entry['frequency'] = 1
+        else:
+            entry['frequency'] = 0
+        out.append(entry)
+    return out
+
+
+def parse_int(value: str | None) -> int:
+    try:
+        return int((value or '').strip())
+    except ValueError:
+        return 0
+
+
+def ecdict_min_rank(row: dict) -> int:
+    ranks = [r for r in (parse_int(row.get('bnc')), parse_int(row.get('frq'))) if r > 0]
+    return min(ranks) if ranks else 999999
+
+
+def ecdict_is_selected(row: dict) -> bool:
+    if (row.get('oxford') or '').strip() == '1':
+        return True
+    if parse_int(row.get('collins')) >= 2:
+        return True
+    tags = set((row.get('tag') or '').split())
+    if tags & ECDICT_EXAM_TAGS:
+        return True
+    return ecdict_min_rank(row) <= ECDICT_SELECT_RANK
+
+
+def ecdict_is_common(row: dict) -> bool:
+    if (row.get('oxford') or '').strip() == '1':
+        return True
+    tags = set((row.get('tag') or '').split())
+    if (tags & {'zk', 'gk'}) and parse_int(row.get('collins')) >= 2:
+        return True
+    return ecdict_min_rank(row) <= ECDICT_COMMON_RANK
 
 
 def index_key(word: str | None) -> str:
@@ -297,18 +493,136 @@ def apply_curated_overrides(words_list: list[dict]) -> None:
         entry['trans'] = [dict(t) for t in curated] + remaining
 
 
-def main() -> None:
+def resolve_ecdict_path(explicit: str | None) -> Path | None:
+    candidates: list[Path] = []
+    if explicit:
+        candidates.append(Path(explicit))
+    env_path = os.environ.get('ECDICT_CSV')
+    if env_path:
+        candidates.append(Path(env_path))
+    candidates.append(Path(tempfile.gettempdir()) / 'ecdict-src' / 'ecdict.csv')
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
+
+
+def normalize_ecdict_word(raw_word: str) -> tuple[str, str, bool] | None:
+    """返回 (索引键, 展示词头, 是否为全大写缩写)。"""
+    w = (raw_word or '').strip()
+    if not w:
+        return None
+    lower = w.lower()
+    if not (WORD_RE.match(lower) or HYPHEN_RE.match(lower)):
+        return None
+    if len(lower) == 1 and lower not in ('a', 'i'):
+        return None
+    if w.isupper() and len(w) > 1:
+        if lower in ACRONYMS_KEEP:
+            return lower, w, True
+        return None
+    if w != lower:
+        if len(w) == 1 and w == 'I':
+            return lower, w, False
+        if w[0].isupper() and w[1:].islower():
+            return lower, w, False
+        return None
+    return lower, w, False
+
+
+def build_ecdict_entry(row: dict, display: str) -> dict | None:
+    trans = parse_ecdict_translation(row.get('translation') or '')
+    if not trans:
+        return None
+    entry: dict = {'word': display, 'trans': trans}
+    phonetic = normalize_phonetic(row.get('phonetic') or '')
+    if phonetic:
+        entry['phonetic0'] = phonetic
+        entry['phonetic1'] = phonetic
+    return entry
+
+
+def load_ecdict(ecdict_path: Path, force_keys: set[str], hyphen_keys: set[str]) -> tuple[dict[str, dict], set[str], int]:
+    csv.field_size_limit(sys.maxsize)
+    selected_rows: dict[str, dict] = {}
+    row_count = 0
+
+    with ecdict_path.open('r', encoding='utf-8', newline='') as handle:
+        reader = csv.DictReader(handle)
+        for row in reader:
+            row_count += 1
+            parsed = normalize_ecdict_word(row.get('word') or '')
+            if not parsed:
+                continue
+            key, display, is_acronym = parsed
+            if '-' in key and key not in hyphen_keys:
+                continue
+            raw_word = row.get('word') or ''
+            if display != key and not is_acronym:
+                # 首字母大写专名：仅保留考试/牛津/高频柯林斯词，过滤人名地名等噪声
+                tags = set((row.get('tag') or '').split())
+                strong = (
+                    (row.get('oxford') or '').strip() == '1'
+                    or bool(tags & ECDICT_EXAM_TAGS)
+                    or parse_int(row.get('collins')) >= 3
+                )
+                if not strong:
+                    continue
+                if re.search(r'人名|姓氏|地名', row.get('translation') or ''):
+                    continue
+
+            must_keep = key in force_keys
+            if not must_keep:
+                if not ecdict_is_selected(row):
+                    continue
+                translation = row.get('translation') or ''
+                if re.search(r'人名|男子名|女子名|男性名|女性名|姓氏|地名', translation):
+                    continue
+
+            prev = selected_rows.get(key)
+            if prev is not None:
+                prev_display = prev['display']
+                # 小写词头优先于首字母大写/全大写形式
+                if prev_display == key:
+                    continue
+                if display == key:
+                    pass
+                elif prev_display.isupper() and not display.isupper():
+                    pass
+                else:
+                    continue
+
+            entry = build_ecdict_entry(row, display)
+            if entry is None:
+                continue
+            if not must_keep and all(t.get('pos') == 'abbr.' for t in entry.get('trans') or []):
+                continue
+            selected_rows[key] = {
+                'display': display,
+                'entry': entry,
+                'common': ecdict_is_common(row),
+            }
+
+    entries: dict[str, dict] = {}
+    common: set[str] = set()
+    for key, item in selected_rows.items():
+        entries[key] = item['entry']
+        if item['common']:
+            common.add(key)
+    return entries, common, row_count
+
+
+def load_word_files(files: list[str]) -> tuple[dict[str, tuple[float, dict]], set[str]]:
     best_by_key: dict[str, tuple[float, dict]] = {}
     common_words: set[str] = set()
-
-    for filename in SOURCE_FILES:
+    for filename in files:
         path = WORD_DICT_DIR / filename
         if not path.exists():
             continue
         data = json.loads(path.read_text(encoding='utf-8'))
         if not isinstance(data, list):
             continue
-        is_common = filename == 'Longman_Communication_3000.json'
+        is_common = filename == LOCAL_COMMON_FILE
         for raw in data:
             if not isinstance(raw, dict):
                 continue
@@ -326,40 +640,122 @@ def main() -> None:
                 best_by_key[k] = (score, merge_entries(trimmed, prev[1]))
             else:
                 best_by_key[k] = (prev[0], merge_entries(prev[1], trimmed))
+    return best_by_key, common_words
 
-    words_list = [best_by_key[k][1] for k in sorted(best_by_key.keys())]
-    apply_curated_overrides(words_list)
-    common_list = sorted(common_words)
 
-    local_payload = {
-        'version': 1,
-        'words': words_list,
-        'common': common_list,
-    }
-    local_encoded = json.dumps(local_payload, ensure_ascii=False, separators=(',', ':'))
-    LOCAL_OUT_FILE.write_text(local_encoded, encoding='utf-8')
-    local_mb = LOCAL_OUT_FILE.stat().st_size / (1024 * 1024)
-    print(f'Built {LOCAL_OUT_FILE}: {len(words_list)} unique words, {len(common_list)} common words, {local_mb:.2f} MB')
+def lean_entry(entry: dict) -> dict:
+    lean: dict = {'word': entry['word'], 'trans': entry.get('trans') or []}
+    if entry.get('phonetic0'):
+        lean['phonetic0'] = entry['phonetic0']
+    if entry.get('phonetic1'):
+        lean['phonetic1'] = entry['phonetic1']
+    return lean
 
-    # Public lean index: headword, phonetics, short trans only (no phrases/sentences)
-    public_words = []
-    for item in words_list:
-        lean: dict = {'word': item['word'], 'trans': item.get('trans') or []}
-        if item.get('phonetic0'):
-            lean['phonetic0'] = item['phonetic0']
-        if item.get('phonetic1'):
-            lean['phonetic1'] = item['phonetic1']
-        public_words.append(lean)
+
+def merge_ecdict_into(base: dict, ecdict_entry: dict) -> dict:
+    out = dict(base)
+    if not out.get('phonetic0') and ecdict_entry.get('phonetic0'):
+        out['phonetic0'] = ecdict_entry['phonetic0']
+    if not out.get('phonetic1') and ecdict_entry.get('phonetic1'):
+        out['phonetic1'] = ecdict_entry['phonetic1']
+    extra = [t for t in (ecdict_entry.get('trans') or []) if (t.get('cn') or '').strip()]
+    out['trans'] = merge_entries(out, {'trans': extra}).get('trans') or []
+    return out
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description='Build TypeScene lookup_index.json from MIT ECDICT')
+    parser.add_argument('--local', action='store_true', help='强制生成 lookup_index.local.json')
+    parser.add_argument('--no-local', action='store_true', help='不生成 lookup_index.local.json')
+    parser.add_argument('--ecdict', default=None, help='ECDICT ecdict.csv 路径')
+    return parser.parse_args(argv)
+
+
+def main() -> None:
+    args = parse_args(sys.argv[1:])
+    ecdict_path = resolve_ecdict_path(args.ecdict)
+    if ecdict_path is None:
+        expected = Path(tempfile.gettempdir()) / 'ecdict-src' / 'ecdict.csv'
+        print('未找到 MIT 许可的 ECDICT 数据文件 ecdict.csv。', file=sys.stderr)
+        print(f'请下载到 {expected}（或用 --ecdict / 环境变量 ECDICT_CSV 指定）：', file=sys.stderr)
+        print(f'  curl -L --fail --create-dirs -o "{expected}" {ECDICT_URL}', file=sys.stderr)
+        sys.exit(1)
+
+    own_best, _ = load_word_files(OWN_PUBLIC_FILES)
+    own_keys = set(own_best.keys())
+    force_keys = set(CURATED_PRIMARY_TRANS.keys()) | own_keys
+    hyphen_keys = {k for k in own_keys if '-' in k}
+
+    ecdict_entries, ecdict_common, row_count = load_ecdict(ecdict_path, force_keys, hyphen_keys)
+
+    # 公开词表：ECDICT 为主体，仓库自有词库（CET4_T / WPME_Roots）覆盖同词头并补充 ECDICT 缺失词
+    public_full: dict[str, dict] = {}
+    for key, entry in ecdict_entries.items():
+        public_full[key] = entry
+    for key, (_score, own_entry) in own_best.items():
+        if key in ecdict_entries:
+            public_full[key] = merge_ecdict_into(own_entry, ecdict_entries[key])
+        else:
+            public_full[key] = own_entry
+
+    public_words_list = [public_full[k] for k in sorted(public_full.keys())]
+    apply_curated_overrides(public_words_list)
+    public_full = {index_key(item.get('word')): item for item in public_words_list}
+
+    public_common = sorted(k for k in ecdict_common if k in public_full)
 
     public_payload = {
         'version': 1,
-        'words': public_words,
-        'common': common_list,
+        'words': [lean_entry(item) for item in public_words_list],
+        'common': public_common,
     }
     public_encoded = json.dumps(public_payload, ensure_ascii=False, separators=(',', ':'))
     OUT_FILE.write_text(public_encoded, encoding='utf-8')
     public_mb = OUT_FILE.stat().st_size / (1024 * 1024)
-    print(f'Built {OUT_FILE}: {len(public_words)} unique words, {len(common_list)} common words, {public_mb:.2f} MB')
+    print(
+        f'Loaded ECDICT {ecdict_path}: {row_count} rows -> '
+        f'{len(ecdict_entries)} selected entries, {len(ecdict_common)} common'
+    )
+    print(
+        f'Built {OUT_FILE}: {len(public_words_list)} unique words, '
+        f'{len(public_common)} common words, {public_mb:.2f} MB'
+    )
+
+    has_local_dicts = any(
+        (WORD_DICT_DIR / name).exists()
+        for name in LOCAL_SOURCE_FILES
+        if name not in OWN_PUBLIC_FILES
+    )
+    want_local = args.local or (has_local_dicts and not args.no_local)
+    if not want_local:
+        return
+
+    local_best, local_common = load_word_files(LOCAL_SOURCE_FILES)
+    local_full: dict[str, dict] = {k: dict(v) for k, v in public_full.items()}
+    for key, (score, local_entry) in local_best.items():
+        prev = local_full.get(key)
+        if prev is None:
+            local_full[key] = local_entry
+        elif score >= word_richness(prev):
+            local_full[key] = merge_entries(local_entry, prev)
+        else:
+            local_full[key] = merge_entries(prev, local_entry)
+
+    local_words_list = [local_full[k] for k in sorted(local_full.keys())]
+    apply_curated_overrides(local_words_list)
+    local_common_list = sorted(set(public_common) | local_common)
+    local_payload = {
+        'version': 1,
+        'words': local_words_list,
+        'common': local_common_list,
+    }
+    local_encoded = json.dumps(local_payload, ensure_ascii=False, separators=(',', ':'))
+    LOCAL_OUT_FILE.write_text(local_encoded, encoding='utf-8')
+    local_mb = LOCAL_OUT_FILE.stat().st_size / (1024 * 1024)
+    print(
+        f'Built {LOCAL_OUT_FILE}: {len(local_words_list)} unique words, '
+        f'{len(local_common_list)} common words, {local_mb:.2f} MB'
+    )
 
 
 if __name__ == '__main__':

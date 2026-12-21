@@ -13,7 +13,7 @@
 | 公开词书清单 | `public/list/word.json` | `app/list/word.json` | 仅用于确定可开源分发的词书条目 |
 
 > 常见内置词根与离线索引（只读参考，**不要覆盖**）：
-> - `dicts/en/word/lookup_index.local.json` / `lookup_index.json`（8,476 词本地查词索引）
+> - `dicts/en/word/lookup_index.local.json` / `lookup_index.json`（约 2 万词本地查词索引，公开版由 MIT ECDICT 重建）
 > - `dicts/en/word/word_roots.json`（5,514 词 / 597 词根构词拆解数据，按词头自动匹配）
 
 ---

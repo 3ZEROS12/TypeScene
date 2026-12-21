@@ -22,7 +22,7 @@ TypeScene 的代码遵循 **GNU GPL v3.0** 开源，但学习内容（词书、�
 | `public/dicts/en/article/PYTHON_PRACTICE.json` | 12 篇 | 原创 | 本项目自编 Python 数据处理代码练习（GPL-3.0）。 |
 | `public/dicts/en/word/CET4_T.json` | 2,607 词条 | 上游继承 | 继承自 [zyronon/TypeWords](https://github.com/zyronon/TypeWords) 仓库原有公开词库，并在项目内完成词源词头校验。 |
 | `public/dicts/en/article/NCE_1.json` 及 `public/sound/article/nce1/` | 5 篇 + 音频 | 上游继承 | 继承自上游 `zyronon/TypeWords` 仓库原有基础示例内容；按键音效亦继承自上游仓库。 |
-| `public/dicts/en/word/lookup_index.json` | 8,476 词条 | 派生索引（灰色边界） | 用于文章点击查词与行间浅色微注的本地精简索引（含词头、音标、简短释义与 3,158 个常见词标记，**已剥离所有例句与短语**）。鉴于历史释义源自前期聚合词库，后续版本计划切换为基于 MIT 许可的 [ECDICT](https://github.com/skywind3000/ECDICT) 全量重建。 |
+| `public/dicts/en/word/lookup_index.json` | 19,952 词条 | MIT 许可派生索引 | 用于文章点击查词与行间浅色微注的本地精简索引（含词头、音标、简短释义与 4,326 个常见词标记，**已剥离所有例句与短语**）。公开索引现已完全基于 MIT 许可的 [ECDICT](https://github.com/skywind3000/ECDICT) 重建，并合并仓库自有 `CET4_T.json` / `WPME_Roots.json` 与人工校准的 `CURATED_PRIMARY_TRANS` 高频多义释义表；不再依赖受版权限制的第三方词书。 |
 
 > **在线联网说明**：TypeScene 的学习进度、生词本、素材本与设置全部保存在本地浏览器中；唯一的外部联网请求是 **有道词典在线单词发音接口**（`dict.youdao.com/dictvoice`）与查词弹窗内的外链跳转。无其他数据上传或统计脚本。
 
@@ -49,4 +49,4 @@ TypeScene 的代码遵循 **GNU GPL v3.0** 开源，但学习内容（词书、�
      - `list/word.local.json` / `list/recommend_word.local.json`
      - `list/article.local.json` / `list/recommend_article.local.json`
    - 前端会由 `app/core/utils/dictList.ts` 自动请求 `*.json` 与可选的 `*.local.json` 并在内存中合并（同 `id` 以本地叠加项为准，文件缺失时静默跳过）。
-   - 如果需要包含例句的完整查词索引，可在放入自有词书后运行 `python scripts/build-lookup-index.py`，生成的 `lookup_index.local.json` 会优先于公开版被加载。
+   - 如果需要包含例句的完整查词索引，可在放入自有词书后运行 `D:/Workspace/environment/Python314/python.exe scripts/build-lookup-index.py --local`（或 `python scripts/build-lookup-index.py --local`），生成的 `lookup_index.local.json` 会优先于公开版被加载；公开索引本身仅需 MIT 许可的 ECDICT CSV（`--ecdict` / `ECDICT_CSV` / `$TEMP/ecdict-src/ecdict.csv`）即可重建。
